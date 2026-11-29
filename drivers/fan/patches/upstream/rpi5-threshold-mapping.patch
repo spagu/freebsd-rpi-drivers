@@ -1,0 +1,80 @@
+From a5b62f8bf40bcd616ca514aba7e4e63897fdbfbe Mon Sep 17 00:00:00 2001
+From: spagu <email@sremail.pl>
+Date: Sun, 29 Nov 2026 10:04:03 +0000
+Subject: [PATCH] rpi5: make threshold N select speed N; stop the fan below
+ temp0
+
+State 0 ran the fan at speed0, state 1 at speed1, state 2 at speed2 and
+states 3 and 4 both at speed3. Every threshold therefore selected the
+next speed up, temp3 changed nothing, and the fan never stopped. The
+README table already described the mapping this change implements for
+levels 1-4.
+
+Now: stopped below temp0, speed0 from temp0, speed1 from temp1, speed2
+from temp2, speed3 from temp3. An unknown state uses speed3.
+
+README: level 0 is "fan stopped"; a note on how to keep the fan turning
+at all times.
+
+Refs #11. Not compiled or run.
+---
+ README.md |  6 +++---
+ rpi5.c    | 18 +++++++++---------
+ 2 files changed, 12 insertions(+), 12 deletions(-)
+
+diff --git a/README.md b/README.md
+index 1462c01..9315852 100644
+--- a/README.md
++++ b/README.md
+@@ -145,14 +145,14 @@ polarity: duty=0 = fan off).
+ 
+ | Level | Fan state when cpu_temp ≥ | PWM duty (0–255) | Approx. duty |
+ |------:|---------------------------|------------------|--------------|
+-| 0     | idle (< temp0, 50 °C)     | speed0 (75)      | 29 %         |
++| 0     | idle (< temp0, 50 °C)     | 0 (fan stopped)  | 0 %          |
+ | 1     | temp0 (50 °C)             | speed0 (75)      | 29 %         |
+ | 2     | temp1 (60 °C)             | speed1 (125)     | 49 %         |
+ | 3     | temp2 (67.5 °C)           | speed2 (175)     | 69 %         |
+ | 4     | temp3 (75 °C)             | speed3 (250)     | 98 %         |
+ 
+-The fan runs at the level-0 idle speed (PWM `speed0` = 75) even below the
+-temp0 threshold.  Use `temp0` / `speed0` to set the baseline idle duty.
++Below the temp0 threshold the fan is stopped.  To keep it turning at all
++times, lower `temp0` (for example to 0) and set `speed0` to the idle duty.
+ 
+ > **Note on `hw.rpi5.fan.rpm`:** The RP1 datasheet names offset 0x3C
+ > `CHAN2_PHASE` (channel-2 counter phase-offset preload).  Hardware
+diff --git a/rpi5.c b/rpi5.c
+index 7c9d1fd..fe501b0 100644
+--- a/rpi5.c
++++ b/rpi5.c
+@@ -172,17 +172,17 @@ rpi5_update_fan_state(void)
+ 	 *     current_state == N previously had no effect until the next
+ 	 *     state transition.  Now it takes effect within one second.
+ 	 *
+-	 * State 0 idles at fan_temp0_speed (minimum always-on speed) rather
+-	 * than 0 so the fan is never completely stopped — matching Pi 5
+-	 * active-cooler design intent.
++	 * Threshold N selects speed N, as the Raspberry Pi documentation
++	 * describes the fan: stopped below temp0, speed0 from temp0, speed1
++	 * from temp1, speed2 from temp2, speed3 from temp3.
+ 	 */
+ 	switch (cooling_fan.fan_current_state) {
+-	case 0:  speed = cooling_fan.fan_temp0_speed; break;  /* Idle min */
+-	case 1:  speed = cooling_fan.fan_temp1_speed; break;  /* Low */
+-	case 2:  speed = cooling_fan.fan_temp2_speed; break;  /* Medium */
+-	case 3:  speed = cooling_fan.fan_temp3_speed; break;  /* High */
+-	case 4:  speed = cooling_fan.fan_temp3_speed; break;  /* Max (same as High) */
+-	default: speed = cooling_fan.fan_temp0_speed; break;
++	case 0:  speed = 0; break;                            /* Stopped */
++	case 1:  speed = cooling_fan.fan_temp0_speed; break;  /* Low */
++	case 2:  speed = cooling_fan.fan_temp1_speed; break;  /* Medium */
++	case 3:  speed = cooling_fan.fan_temp2_speed; break;  /* High */
++	case 4:  speed = cooling_fan.fan_temp3_speed; break;  /* Max */
++	default: speed = cooling_fan.fan_temp3_speed; break;
+ 	}
+ 
+ 	/* Convert speed (0-255) to duty cycle nanoseconds */
+-- 
+2.53.0
+

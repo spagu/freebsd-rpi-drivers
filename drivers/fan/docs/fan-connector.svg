@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 430" role="img" aria-labelledby="t d" font-family="Roboto, Arial, sans-serif">
+  <title id="t">Where the fan plugs in on a Raspberry Pi 5</title>
+  <desc id="d">Top view of the board with the USB and Ethernet ports on the right. The four-pin FAN connector sits at the top right, between the end of the 40-pin header and the USB 2.0 ports.</desc>
+  <rect width="760" height="430" fill="#ffffff"/>
+
+  <!-- board -->
+  <rect x="30" y="50" width="510" height="336" rx="18" fill="#E6F4EA" stroke="#188038" stroke-width="2"/>
+  <circle cx="51" cy="71" r="7" fill="#ffffff" stroke="#188038"/>
+  <circle cx="399" cy="71" r="7" fill="#ffffff" stroke="#188038"/>
+  <circle cx="51" cy="365" r="7" fill="#ffffff" stroke="#188038"/>
+  <circle cx="399" cy="365" r="7" fill="#ffffff" stroke="#188038"/>
+
+  <!-- 40-pin header -->
+  <rect x="72" y="60" width="306" height="30" rx="3" fill="#3C4043"/>
+  <text x="225" y="80" font-size="13" fill="#ffffff" text-anchor="middle">40-pin header</text>
+
+  <!-- SoC and RP1 -->
+  <rect x="170" y="180" width="92" height="92" rx="6" fill="#DADCE0" stroke="#5F6368"/>
+  <text x="216" y="222" font-size="13" fill="#202124" text-anchor="middle">BCM2712</text>
+  <text x="216" y="240" font-size="11" fill="#3C4043" text-anchor="middle">CPU, sensor</text>
+  <rect x="330" y="205" width="62" height="62" rx="5" fill="#DADCE0" stroke="#5F6368"/>
+  <text x="361" y="232" font-size="13" fill="#202124" text-anchor="middle">RP1</text>
+  <text x="361" y="249" font-size="11" fill="#3C4043" text-anchor="middle">PWM</text>
+
+  <!-- ports on the right edge -->
+  <rect x="452" y="112" width="104" height="76" rx="4" fill="#F1F3F4" stroke="#5F6368"/>
+  <text x="504" y="155" font-size="13" fill="#202124" text-anchor="middle">USB 2.0</text>
+  <rect x="452" y="200" width="104" height="76" rx="4" fill="#D2E3FC" stroke="#1967D2"/>
+  <text x="504" y="243" font-size="13" fill="#202124" text-anchor="middle">USB 3.0</text>
+  <rect x="452" y="290" width="104" height="84" rx="4" fill="#F1F3F4" stroke="#5F6368"/>
+  <text x="504" y="337" font-size="13" fill="#202124" text-anchor="middle">Ethernet</text>
+
+  <!-- FAN connector -->
+  <rect x="452" y="62" width="64" height="30" rx="3" fill="#FCE8E6" stroke="#C5221F" stroke-width="2.5"/>
+  <rect x="460" y="70" width="8" height="14" fill="#C5221F"/>
+  <rect x="474" y="70" width="8" height="14" fill="#C5221F"/>
+  <rect x="488" y="70" width="8" height="14" fill="#C5221F"/>
+  <rect x="502" y="70" width="8" height="14" fill="#C5221F"/>
+
+  <!-- signal path RP1 to connector -->
+  <path d="M361 205 V140 H430 V77 H452" fill="none" stroke="#C5221F" stroke-width="2" stroke-dasharray="6 4"/>
+
+  <!-- callout -->
+  <path d="M516 77 H590" stroke="#C5221F" stroke-width="2"/>
+  <text x="598" y="72" font-size="16" font-weight="700" fill="#C5221F">FAN</text>
+  <text x="598" y="92" font-size="12" fill="#202124">4-pin socket,</text>
+  <text x="598" y="108" font-size="12" fill="#202124">plug fits one way</text>
+
+  <text x="598" y="150" font-size="12" font-weight="700" fill="#202124">Signals</text>
+  <text x="598" y="170" font-size="12" fill="#202124">5 V</text>
+  <text x="598" y="188" font-size="12" fill="#202124">PWM: RP1 GPIO45</text>
+  <text x="598" y="206" font-size="12" fill="#202124">ground</text>
+  <text x="598" y="224" font-size="12" fill="#202124">tachometer: RP1 GPIO29</text>
+
+  <text x="30" y="30" font-size="15" font-weight="700" fill="#202124">Raspberry Pi 5, top view</text>
+  <text x="30" y="412" font-size="12" fill="#3C4043">The fan is driven by the RP1 chip, not by pins of the 40-pin header.</text>
+</svg>

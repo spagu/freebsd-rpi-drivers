@@ -1,0 +1,159 @@
+From f830e4e7723207444de959025b4ef5206c8d7d84 Mon Sep 17 00:00:00 2001
+From: spagu <email@sremail.pl>
+Date: Sun, 29 Nov 2026 10:04:03 +0000
+Subject: [PATCH] rpi5: connect the sysctl range checks
+
+The handlers that validate thresholds (0-120000), hysteresis (0-10000)
+and speeds (0-255) were defined but never registered: the nodes were
+created with SYSCTL_ADD_UINT pointing straight at the fields, so any
+unsigned value was accepted and the fields were written without
+cooling_fan.mtx.
+
+Register the nodes with SYSCTL_ADD_PROC and the existing handlers.
+cpu_temp and current_state now go through their handlers as well.
+Drop the unused prototype rpi5_find_pwm_device().
+
+Not compiled or run.
+---
+ rpi5.c | 99 +++++++++++++++++++++++++++++++++-------------------------
+ 1 file changed, 56 insertions(+), 43 deletions(-)
+
+diff --git a/rpi5.c b/rpi5.c
+index 7c9d1fd..49b5479 100644
+--- a/rpi5.c
++++ b/rpi5.c
+@@ -96,7 +96,6 @@ static struct rpi5_cooling_fan cooling_fan = {
+ /* Forward declarations */
+ static void rpi5_thermal_tick(void *arg);
+ static void rpi5_update_fan_state(void);
+-static int rpi5_find_pwm_device(void);
+ 
+ /* sysctl handlers */
+ static int rpi5_sysctl_temp_handler(SYSCTL_HANDLER_ARGS);
+@@ -377,67 +376,81 @@ rpi5_modevent(module_t mod, int event, void *data)
+ 
+ 				if (fan_tree != NULL) {
+ 					/* Temperature thresholds (in milli-Celsius) */
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "temp0", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp0, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "temp0",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp0, 0, rpi5_sysctl_temp_handler, "IU",
+ 					    "Level 0 temperature threshold (mC)");
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "temp1", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp1, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "temp1",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp1, 0, rpi5_sysctl_temp_handler, "IU",
+ 					    "Level 1 temperature threshold (mC)");
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "temp2", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp2, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "temp2",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp2, 0, rpi5_sysctl_temp_handler, "IU",
+ 					    "Level 2 temperature threshold (mC)");
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "temp3", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp3, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "temp3",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp3, 0, rpi5_sysctl_temp_handler, "IU",
+ 					    "Level 3 temperature threshold (mC)");
+ 
+ 					/* Hysteresis values */
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "temp0_hyst", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp0_hyst, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "temp0_hyst",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp0_hyst, 0, rpi5_sysctl_hyst_handler, "IU",
+ 					    "Level 0 hysteresis (mC)");
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "temp1_hyst", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp1_hyst, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "temp1_hyst",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp1_hyst, 0, rpi5_sysctl_hyst_handler, "IU",
+ 					    "Level 1 hysteresis (mC)");
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "temp2_hyst", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp2_hyst, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "temp2_hyst",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp2_hyst, 0, rpi5_sysctl_hyst_handler, "IU",
+ 					    "Level 2 hysteresis (mC)");
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "temp3_hyst", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp3_hyst, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "temp3_hyst",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp3_hyst, 0, rpi5_sysctl_hyst_handler, "IU",
+ 					    "Level 3 hysteresis (mC)");
+ 
+ 					/* PWM speeds (0-255) */
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "speed0", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp0_speed, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "speed0",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp0_speed, 0, rpi5_sysctl_speed_handler, "IU",
+ 					    "Level 0 PWM speed (0-255)");
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "speed1", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp1_speed, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "speed1",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp1_speed, 0, rpi5_sysctl_speed_handler, "IU",
+ 					    "Level 1 PWM speed (0-255)");
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "speed2", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp2_speed, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "speed2",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp2_speed, 0, rpi5_sysctl_speed_handler, "IU",
+ 					    "Level 2 PWM speed (0-255)");
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "speed3", CTLFLAG_RW | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_temp3_speed, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "speed3",
++					    CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE,
++					    &cooling_fan.fan_temp3_speed, 0, rpi5_sysctl_speed_handler, "IU",
+ 					    "Level 3 PWM speed (0-255)");
+ 
+ 					/* Read-only status */
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "cpu_temp", CTLFLAG_RD | CTLFLAG_MPSAFE,
+-					    &cooling_fan.cpu_temp, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "cpu_temp",
++					    CTLTYPE_UINT | CTLFLAG_RD | CTLFLAG_MPSAFE,
++					    NULL, 0, rpi5_sysctl_current_temp_handler, "IU",
+ 					    "Current CPU temperature (mC)");
+-					SYSCTL_ADD_UINT(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+-					    OID_AUTO, "current_state", CTLFLAG_RD | CTLFLAG_MPSAFE,
+-					    &cooling_fan.fan_current_state, 0,
++					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
++					    OID_AUTO, "current_state",
++					    CTLTYPE_UINT | CTLFLAG_RD | CTLFLAG_MPSAFE,
++					    NULL, 0, rpi5_sysctl_current_state_handler, "IU",
+ 					    "Current fan state (0-4)");
+ 					SYSCTL_ADD_PROC(&rpi5_sysctl_ctx, SYSCTL_CHILDREN(fan_tree),
+ 					    OID_AUTO, "rpm",
+-- 
+2.53.0
+
