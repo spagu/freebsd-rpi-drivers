@@ -1,7 +1,7 @@
 # freebsd-rpi-fan
 
 ![FreeBSD 15.0 tested](https://img.shields.io/badge/FreeBSD%2015.0-tested-2DA44E?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white)
-![FreeBSD 15.1 test pending](https://img.shields.io/badge/FreeBSD%2015.1-test%20pending-9A6700?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white)
+![FreeBSD 15.1 partly tested](https://img.shields.io/badge/FreeBSD%2015.1-partly%20tested-9A6700?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white)
 ![Raspberry Pi 5](https://img.shields.io/badge/Raspberry%20Pi-5-C51A4A?style=flat-square&labelColor=1f2328&logo=raspberrypi&logoColor=white)
 ![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-3D7EBB?style=flat-square&labelColor=1f2328)
 ![Host test coverage 100%](https://img.shields.io/badge/host%20tests-100%25%20coverage-2DA44E?style=flat-square&labelColor=1f2328)
@@ -16,7 +16,7 @@ FreeBSD has no driver for the fan output of the Pi 5, so a fan on the FAN connec
 | Release | Board | Status |
 |---|---|---|
 | FreeBSD 15.0-RELEASE arm64, GENERIC (`releng/15.0-n280995-7aedc8de6446`) | Raspberry Pi 5 Model B | tested 2026-11-29 |
-| FreeBSD 15.1-RELEASE arm64 | Raspberry Pi 5 Model B | test pending |
+| FreeBSD 15.1-RELEASE-p7 arm64, GENERIC | Raspberry Pi 5 Model B | partly tested 2026-12-02: builds, attaches, loads at boot, `hw.rp1fan` readable; fan speeds, range checks and unload not yet run |
 
 ## Where the fan plugs in
 
@@ -109,6 +109,15 @@ On the board, FreeBSD 15.0-RELEASE, 2026-11-29:
 | `trip0` set below the temperature | level 1, speed 75, 3320 RPM |
 | `kldunload` | `rp1fan: unloaded, fan left at full speed`; loads again |
 | restart with `kld_list` | module loaded, `hw.rp1fan` present |
+
+On the board, FreeBSD 15.1-RELEASE-p7, 2026-12-02:
+
+| Step | Result |
+|---|---|
+| `make` against the 15.1 `/usr/src/sys` | builds, 0 warnings (source files identical to this tree; only a comment in `rp1fan_reg.h` differed) |
+| load from `kld_list` at boot | attached in 2 of 2 boots: `rp1fan: RP1 at 0x1f00000000, 47.9 C, level 0, speed 0` |
+| running | later `56.2 C, level 1, speed 75`; `sysctl hw.rp1fan` lists all 16 values, `rpm` 3468 at speed 75 |
+| fan speeds, range checks, `kldunload`, reload | not run on 15.1 |
 
 ## Layout
 
