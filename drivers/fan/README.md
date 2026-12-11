@@ -42,13 +42,13 @@ These are the values the Raspberry Pi documentation gives for this fan. A level 
 
 ## Build and install
 
-On the board, with the kernel sources of the running release in `/usr/src`:
+On the board, as root (`su -`; the FreeBSD Raspberry Pi image has no `sudo`), with the kernel sources of the running release in `/usr/src`:
 
 ```sh
 make module                                    # builds driver/rp1fan.ko
-sudo install -m 555 driver/rp1fan.ko /boot/modules/
-sudo sysrc kld_list+=rp1fan                    # load at every boot
-sudo kldload rp1fan
+install -m 555 driver/rp1fan.ko /boot/modules/
+sysrc kld_list+=rp1fan                    # load at every boot
+kldload rp1fan
 ```
 
 The kernel log then shows one line:
