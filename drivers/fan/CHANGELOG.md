@@ -12,6 +12,7 @@ FreeBSD 15.1-RELEASE-p7, same board, partly tested: the module builds against th
 
 ### Added
 
+- `make install` and `make deinstall`: copy `rp1fan.ko` to `/boot/modules` (`DESTDIR`, `MODDIR` overridable) and refresh `kldxref`; README shows sysctl lines for `/etc/sysctl.conf`.
 - `rp1fan`, a kernel module for the Raspberry Pi 5 fan: SoC temperature once a second, four levels with hysteresis, fan stopped below the first threshold, full speed without a valid sensor reading and after unload, a check of the board and of the RP1 chip before any register is written, `hw.rp1fan` sysctl tree with range checks.
 - Host tests for the logic and the register sequences, 100% line and branch coverage; `make coverage` fails below that.
 - `docs/fan-connector.svg`: where the fan plugs in.

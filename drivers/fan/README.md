@@ -45,8 +45,7 @@ These are the values the Raspberry Pi documentation gives for this fan. A level 
 On the board, as root (`su -`; the FreeBSD Raspberry Pi image has no `sudo`), with the kernel sources of the running release in `/usr/src`:
 
 ```sh
-make module                                    # builds driver/rp1fan.ko
-install -m 555 driver/rp1fan.ko /boot/modules/
+make install                              # builds, copies rp1fan.ko to /boot/modules, runs kldxref
 sysrc kld_list+=rp1fan                    # load at every boot
 kldload rp1fan
 ```
@@ -57,7 +56,7 @@ The kernel log then shows one line:
 rp1fan: RP1 at 0x1f00000000, 48.5 C, level 0, speed 0
 ```
 
-`make load`, `make status` and `make unload` are shortcuts for `kldload` from the build directory, `sysctl hw.rp1fan` and `kldunload`.
+`make deinstall` removes the file again (and `sysrc kld_list-=rp1fan` takes it out of the boot list). `make load`, `make status` and `make unload` are shortcuts for `kldload` from the build directory, `sysctl hw.rp1fan` and `kldunload`. `DESTDIR` and `MODDIR` change where `make install` puts the file.
 
 ## Sysctls
 
@@ -74,7 +73,7 @@ rp1fan: RP1 at 0x1f00000000, 48.5 C, level 0, speed 0
 | `hw.rp1fan.hyst` | write | hysteresis of all levels, milli-°C, 0-20000 | 5000 |
 | `hw.rp1fan.manual` | write | fixed speed 0-255, or -1 to follow the temperature | -1 |
 
-Values outside the ranges are refused. To keep the fan turning at all times, set `trip0` to 0. Settings that should survive a restart go into `/etc/sysctl.conf`.
+Values outside the ranges are refused. To keep the fan turning at all times, set `trip0` to 0. Settings that should survive a restart go into `/etc/sysctl.conf`, for example `hw.rp1fan.trip0=45000` and `hw.rp1fan.hyst=3000`; the module has to be loaded before they are applied.
 
 A manual speed wins over everything, a missing sensor reading included; set it back to -1 after use.
 
