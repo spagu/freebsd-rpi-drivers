@@ -11,3 +11,7 @@ KMODDIR?=	/boot/modules
 # and bcm2835_i2s); a module lists the files it needs in SRCS.
 .PATH:		${.CURDIR}/../common
 CFLAGS+=	-I${.CURDIR}/../common
+
+# common/ at the top of the repository: code shared by all drivers.
+.PATH:		${.CURDIR}/../../../../common
+CFLAGS+=	-I${.CURDIR}/../../../../common

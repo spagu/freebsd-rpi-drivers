@@ -44,6 +44,7 @@
 #include <arm/broadcom/bcm2835/bcm2835_dma.h>
 #include <arm/broadcom/bcm2835/bcm2835_vcbus.h>
 
+#include "rpi_detect.h"
 #include "bcm_dmaring.h"
 #include "pwmaudio_calc.h"
 #include "pwmaudio_var.h"
@@ -53,13 +54,6 @@ static struct ofw_compat_data compat_data[] = {
 	{ NULL,			0 }
 };
 
-/* Boards whose jack pins are documented in docs/pwm-audio.md. */
-static const char *board_compat[] = {
-	"raspberrypi,2-model-b",
-	"raspberrypi,3-model-b",
-	NULL
-};
-
 /* Set once the "board not in the list" line is printed; per module load. */
 static int pwmaudio_board_said;
 
@@ -67,17 +61,17 @@ static int
 pwmaudio_board_ok(device_t dev)
 {
 	char model[64];
-	phandle_t root;
-	int i;
+	enum rpiBoard board;
 
-	root = OF_finddevice("/");
-	for (i = 0; board_compat[i] != NULL; i++)
-		if (ofw_bus_node_is_compatible(root, board_compat[i]))
-			return (1);
+	/* The boards whose jack pins are documented in docs/pwm-audio.md. */
+	board = rpiBoardDetect();
+	if (board == RPI_BOARD_PI2 || board == RPI_BOARD_PI3)
+		return (1);
 	/* Probe runs again whenever a driver is added; say it once. */
 	if (!pwmaudio_board_said) {
 		pwmaudio_board_said = 1;
-		if (OF_getprop(root, "compatible", model, sizeof(model)) <= 0)
+		if (OF_getprop(OF_finddevice("/"), "compatible", model,
+		    sizeof(model)) <= 0)
 			strlcpy(model, "unknown", sizeof(model));
 		model[sizeof(model) - 1] = '\0';
 		/* Not device_printf: the unit name is "pcm" while probing. */
