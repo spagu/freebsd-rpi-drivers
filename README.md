@@ -31,7 +31,7 @@ make install BOARD=pi5     # build and install them, as root
 make fan                   # build one driver
 ```
 
-`BOARD` is `pi5`, `pi4`, `pi3`, `zero2w` or `pi2`; without it, every driver is built. Modules are not loaded by `make install`: each driver's README says how to load and set it up.
+`BOARD` is `pi5`, `pi4`, `pi3`, `zero2w` or `pi2`; without it, every driver is built. `make -j4` works. `SYSDIR=<path to sys>` selects a kernel source tree other than `/usr/src/sys`; the tree must match the running kernel. Modules are not loaded by `make install`: each driver's README says how to load and set it up.
 
 `make test` runs the host tests, also on other systems.
 

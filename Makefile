@@ -30,7 +30,8 @@ test: test-tools
 
 test-tools:
 	@sh tests/test_drivers.sh
-	@cd common/tests && $(MAKE) coverage
+	@sh tests/test_makefiles.sh
+	@(cd common/tests && $(MAKE) coverage)
 
 clean:
 	@$(RUN) clean $(BOARD)

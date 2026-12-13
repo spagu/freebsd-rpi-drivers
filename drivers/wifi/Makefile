@@ -22,7 +22,7 @@ help:
 	@echo "make clean    remove build output"
 
 test:
-	cd tests && $(MAKE) test
+	(cd tests && $(MAKE) test)
 	sh tests/test_card.sh
 	sh tests/test_firmware.sh
 	sh tests/test_board_report.sh
@@ -79,7 +79,7 @@ RELEASEDIR = release/freebsd-15.1-arm64
 release: module
 	mkdir -p $(RELEASEDIR)
 	cp driver/cywfm.ko $(RELEASEDIR)/cywfm.ko
-	cd $(RELEASEDIR) && echo "$$(sha256 -q cywfm.ko)  cywfm.ko" > SHA256
+	(cd $(RELEASEDIR) && echo "$$(sha256 -q cywfm.ko)  cywfm.ko" > SHA256)
 	cat $(RELEASEDIR)/SHA256
 
 # The release archive: tools/package.sh, from the module this checkout
@@ -118,7 +118,7 @@ uninstall-man:
 	rm -f $(DESTDIR)$(MANDIR)/cywfm.4.gz
 
 clean:
-	cd tests && $(MAKE) clean
-	-cd driver && $(MAKE) clean
+	(cd tests && $(MAKE) clean)
+	-(cd driver && $(MAKE) clean)
 
 .PHONY: help test coverage firmware install-firmware module load unload status release package install uninstall install-module uninstall-module install-man uninstall-man clean

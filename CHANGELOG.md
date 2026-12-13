@@ -14,6 +14,7 @@ Changes to the repository as a whole. Each driver has its own changelog in its d
 
 ### Changed
 
+- `make -j` works: a `cd` in one command line no longer leaks into the next line of the same target (audio, bluetooth, soc, rp1, fan, wifi and the top `Makefile`). `tests/test_makefiles.sh`, part of `make test`, checks it.
 - All drivers share one version from now on. The first release here will be 1.0.0, tagged `v1.0.0`.
 
 ### Removed

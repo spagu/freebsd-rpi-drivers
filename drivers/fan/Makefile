@@ -53,7 +53,7 @@ status:
 	sysctl hw.rp1fan
 
 clean:
-	cd tests && $(MAKE) clean
-	-cd driver && $(MAKE) clean
+	(cd tests && $(MAKE) clean)
+	-(cd driver && $(MAKE) clean)
 
 .PHONY: help test coverage module load unload install deinstall status clean

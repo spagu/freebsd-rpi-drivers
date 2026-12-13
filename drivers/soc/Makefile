@@ -162,11 +162,11 @@ man-lint:
 
 clean:
 	rm -f tools/vcprop tools/wdograte tools/gpiocount tools/efitime tools/pciedump $(OVERLAYS)
-	-cd tools/pciepeek && $(MAKE) clean
-	-cd tools/wdogpeek && $(MAKE) clean
-	-cd tools/softwire && $(MAKE) clean
-	cd tests && $(MAKE) clean
-	-cd driver && $(MAKE) clean
+	-(cd tools/pciepeek && $(MAKE) clean)
+	-(cd tools/wdogpeek && $(MAKE) clean)
+	-(cd tools/softwire && $(MAKE) clean)
+	(cd tests && $(MAKE) clean)
+	-(cd driver && $(MAKE) clean)
 
 .PHONY: help test shellcheck coverage kcheck modules install uninstall \
 	overlays install-overlays vcprop \

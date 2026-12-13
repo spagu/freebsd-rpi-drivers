@@ -49,8 +49,8 @@ help:
 	@echo "make clean      remove build output"
 
 module:
-	cd driver && ${MAKE}
-	cd driver/rpibtaux && ${MAKE}
+	(cd driver && ${MAKE})
+	(cd driver/rpibtaux && ${MAKE})
 
 module-pi5:
 	cd driver/rpi5bt && ${MAKE}
@@ -81,7 +81,7 @@ install: module tools install-man
 	${INSTALL} -m 0555 driver/ng_h4.ko ${DESTDIR}${MODDIR}/ng_h4.ko
 	${INSTALL} -m 0555 driver/rpibtaux/rpibtaux.ko ${DESTDIR}${MODDIR}/rpibtaux.ko
 	@if [ -z "${DESTDIR}" ]; then kldxref ${MODDIR}; fi
-	cd tools && ${MAKE} DESTDIR=${DESTDIR} PREFIX=${PREFIX} install
+	(cd tools && ${MAKE} DESTDIR=${DESTDIR} PREFIX=${PREFIX} install)
 	${INSTALL} -d ${DESTDIR}${PREFIX}/etc/rc.d
 	${INSTALL} -m 0555 rc.d/rpibt ${DESTDIR}${PREFIX}/etc/rc.d/rpibt
 	${INSTALL} -d ${TESTDIR}
@@ -94,7 +94,7 @@ uninstall: uninstall-man
 	rm -f ${DESTDIR}${MODDIR}/ng_h4.ko ${DESTDIR}${MODDIR}/rpibtaux.ko
 	@if [ -z "${DESTDIR}" ]; then kldxref ${MODDIR}; fi
 	rm -f ${DESTDIR}${PREFIX}/etc/rc.d/rpibt
-	cd ${DESTDIR}${PREFIX}/sbin && rm -f rpibtprobe rpibtfw rpibtpower rpibtattach rpibtatt
+	(cd ${DESTDIR}${PREFIX}/sbin && rm -f rpibtprobe rpibtfw rpibtpower rpibtattach rpibtatt)
 .for t in ${TESTTOOLS}
 	rm -f ${TESTDIR}/${t}
 .endfor
@@ -138,11 +138,11 @@ coverage:
 	cd tests && ${MAKE} coverage
 
 clean:
-	-cd driver && ${MAKE} clean
-	-cd driver/rpi5bt && ${MAKE} clean
-	-cd driver/rpibtaux && ${MAKE} clean
-	-cd driver/rpibtmu && ${MAKE} clean
-	-cd driver/rpibtuart && ${MAKE} clean
-	-cd tools && ${MAKE} clean
+	-(cd driver && ${MAKE} clean)
+	-(cd driver/rpi5bt && ${MAKE} clean)
+	-(cd driver/rpibtaux && ${MAKE} clean)
+	-(cd driver/rpibtmu && ${MAKE} clean)
+	-(cd driver/rpibtuart && ${MAKE} clean)
+	-(cd tools && ${MAKE} clean)
 
 .PHONY: help module module-pi5 module-mu module-uart install-pi5 uninstall-pi5 tools firmware install install-man uninstall uninstall-man load unload status test coverage clean

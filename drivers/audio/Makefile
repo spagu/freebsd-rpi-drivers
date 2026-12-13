@@ -26,7 +26,7 @@ test:
 	sh tests/sysctl-docs-test.sh
 
 all install deinstall clean:
-	cd driver && ${MAKE} $@
-	cd man && ${MAKE} $@
+	(cd driver && ${MAKE} $@)
+	(cd man && ${MAKE} $@)
 
 .PHONY: test all install deinstall clean
