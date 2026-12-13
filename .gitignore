@@ -1,0 +1,24 @@
+# Draft reports for the FreeBSD project, kept outside the repository
+/freebsd-reports/
+
+# Agent worktrees and local settings
+.claude/
+
+# Build and host test output (each driver adds its own)
+*.o
+*.ko
+*.gcda
+*.gcno
+*.gcov
+
+# Editor and OS files
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Secrets
+.env
+*.key
+*.pem
+*.secret
