@@ -1,0 +1,128 @@
+.\"-
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\"
+.\" Copyright (c) 2026 spagu
+.\"
+.Dd December 3, 2026
+.Dt RPIWDOG 4
+.Os
+.Sh NAME
+.Nm rpiwdog
+.Nd Raspberry Pi 5 hardware watchdog driver
+.Sh SYNOPSIS
+To load the driver as a module at boot time, place the following line in
+.Xr loader.conf 5 :
+.Bd -literal -offset indent
+rpiwdog_load="YES"
+.Ed
+.Pp
+To load it by hand:
+.Dl kldload rpiwdog
+.Sh DESCRIPTION
+The
+.Nm
+driver drives the power-management watchdog of the Raspberry Pi 5 through
+.Xr watchdog 9 ,
+so that
+.Xr watchdogd 8
+and
+.Xr watchdog 8
+work.
+.Pp
+The registers are the same as those of the
+kernel's bcmwd driver: reset control, reset status and watchdog timer at
+offsets 0x1c, 0x20 and 0x24 of the power-management block, a password in
+the top byte, and a 20-bit timer.
+The timer counts down at 62500 ticks per second, so the driver converts
+timeouts with that rate.
+The reset status register, which carries the firmware's boot-partition
+bits, is never written.
+.Pp
+Timeouts from 1 millisecond up to 8.59 seconds (2^33 ns) are accepted:
+the 20-bit timer holds 16.77 seconds, and watchdog(9) intervals are powers of
+two in nanoseconds.
+.Dv WD_TO_16SEC
+and longer are refused, so run
+.Xr watchdogd 8
+with
+.Fl t Li 8
+or shorter.
+.Pp
+Unloading is refused with
+.Er EBUSY
+while the watchdog is armed.
+Disarming it without notice would leave
+.Xr watchdogd 8
+believing the machine is protected.
+Stop
+.Xr watchdogd 8
+first.
+.Sh HARDWARE
+The
+.Nm
+driver is meant for the Raspberry Pi 5 Model B.
+It does not attach on boards whose watchdog the kernel's own driver
+already covers.
+.Sh LOADER TUNABLES
+The module has no loader tunables.
+.Sh SYSCTL VARIABLES
+.Bl -tag -width "hw.rpiwdog.armed_count"
+.It Va hw.rpiwdog.timeout_ms
+(read-only, unsigned integer, milliseconds)
+The armed timeout, 0 when the watchdog is off.
+.It Va hw.rpiwdog.armed_count
+(read-only, unsigned integer)
+The number of times the watchdog was armed.
+.It Va hw.rpiwdog.ticks_left
+(read-only, unsigned integer, ticks of 1/62500 second)
+The timer register, read at the moment of the call: the 20-bit count of
+ticks left before the board resets.
+While the watchdog is armed it falls; read twice, the difference is the time
+between the reads.
+It reads 0 when the registers are not mapped.
+Its value while the watchdog is disarmed is whatever the hardware holds and
+says nothing about protection; use
+.Va hw.rpiwdog.timeout_ms
+for that.
+.It Va hw.rpiwdog.sample
+(read-only, string)
+The text
+.Dq ticks ns :
+the timer register and the uptime in nanoseconds, read back to back with
+preemption disabled, so the pair is one instant.
+Samples taken some milliseconds apart give the countdown rate without the
+overhead of a shell: ticks fall by 62500 per second while the
+watchdog is armed.
+It reads
+.Dq 0 0
+when the registers are not mapped.
+.El
+.Sh SEE ALSO
+.Xr rpifreq 4 ,
+.Xr rpirng 4 ,
+.Xr rpitemp 4 ,
+.Xr watchdog 4 ,
+.Xr loader.conf 5 ,
+.Xr sysctl 8 ,
+.Xr watchdog 8 ,
+.Xr watchdogd 8 ,
+.Xr watchdog 9
+.Sh HISTORY
+The
+.Nm
+driver first appeared in the
+.Pa freebsd-rpi-soc
+project in 2026.
+.Sh AUTHORS
+The
+.Nm
+driver was written by
+.An spagu .
+.Sh CAVEATS
+The block's address comes from the device tree the Pi 5's firmware leaves
+on the boot partition, whose node is
+.Dq brcm,bcm2712-pm ;
+no vendor document describes that block's registers, and the BCM2835
+layout is assumed.
+On a Pi 5 the module armed and disarmed with
+.Xr watchdogd 8 .

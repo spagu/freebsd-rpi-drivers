@@ -1,0 +1,46 @@
+bcm2835_wdog: match "brcm,bcm2712-pm" (UNVERIFIED, do not send yet)
+
+What
+  Adds "brcm,bcm2712-pm" to bcmwd's compat table with the same layout
+  as "brcm,bcm2835-pm" (RSTC at 0x1c from the start of the PM block,
+  WDOG at +0x08 from RSTC, password 0x5a in bits 31:24, 20-bit timer at
+  65536 ticks per second).
+
+Why
+  So that bcmwd attaches on a BCM2712 (Raspberry Pi 5) booted with a
+  device tree whose PM node carries that compatible.
+
+State: partly checked
+  Nothing in the FreeBSD tree outside contrib/ names this compatible,
+  and no vendor document at hand describes the BCM2712 PM block.  The
+  Pi 5 boots FreeBSD through UEFI/ACPI, where this table is never
+  consulted; it only matters for a device tree boot.  Checks, in order:
+  1. Done: the device tree the Pi 5 firmware leaves on the boot
+     partition has /soc/watchdog@7d200000, compatible
+     "brcm,bcm2712-pm" alone (no bcm2835 fallback), reg 0x308 bytes,
+     reg-names "pm"; soc ranges put it at 0x10_7d20_0000.
+  2. Partly done: with the BCM2835 offsets (RSTC +0x1c, WDOG +0x24)
+     from the rpiwdog module, RSTC read idle at load, watchdogd -t 8
+     armed it, and stopping watchdogd reset the board, 2 of 2 runs.
+     WDOG reads counting down on the Pi 5 through the shell (about
+     63 000 ticks/s, an upper bound).  On a Pi 4 with bcmwd, read
+     from the kernel side, WDOG counts 62 500 ticks per second, not
+     the 65536 the "sec << 16" conversion assumes, 3 of 3 armed runs.
+     Not done: the same kernel-side rate on the Pi 5.
+  3. Not done: a run with this patch applied, on a Pi 5 booted with a
+     device tree.
+  Send only after 3.  Applies on top of 0001 (and also alone).
+
+Tested
+  Build only with 0001 and 0002 (see there).  Not run on hardware.
+
+--- a/sys/arm/broadcom/bcm2835/bcm2835_wdog.c
++++ b/sys/arm/broadcom/bcm2835/bcm2835_wdog.c
+@@ -88,6 +88,7 @@
+ 	{"broadcom,bcm2835-wdt",	BSD_DTB},
+ 	{"brcm,bcm2835-pm-wdt",		UPSTREAM_DTB},
+ 	{"brcm,bcm2835-pm",		UPSTREAM_DTB},
++	{"brcm,bcm2712-pm",		UPSTREAM_DTB},
+ 	{NULL,				0}
+ };
+ 

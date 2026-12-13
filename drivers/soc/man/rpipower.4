@@ -1,0 +1,246 @@
+.\"-
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\"
+.\" Copyright (c) 2026 spagu
+.\"
+.Dd December 12, 2026
+.Dt RPIPOWER 4
+.Os
+.Sh NAME
+.Nm rpipower
+.Nd Raspberry Pi 4, 3 B and Zero 2 W power domains driver
+.Sh SYNOPSIS
+To load the driver as a module at boot time, place the following line in
+.Xr loader.conf 5 :
+.Bd -literal -offset indent
+rpipower_load="YES"
+.Ed
+.Pp
+To load it by hand:
+.Dl kldload rpipower
+.Sh DESCRIPTION
+The
+.Nm
+driver shows the state of the power devices of the VideoCore firmware on
+the Raspberry Pi 4, the Raspberry Pi 3 Model B and the Raspberry Pi Zero 2 W
+and, when allowed, switches them.
+The device trees of these boards have a
+.Dq raspberrypi,bcm2835-power
+node; the kernel has no power domain framework and no driver for it, so the
+driver is a standalone provider and offers its domains through
+.Xr sysctl 8
+only.
+.Pp
+The driver is added only when the board is one of the two above and the
+device tree has the power node.
+It needs the kernel's
+.Dq bcm2835_firmware
+device to be attached, and uses the firmware property tags
+GET_POWER_STATE, SET_POWER_STATE and GET_TIMING through it.
+At attach it asks the firmware about each of the ids below and keeps those
+the firmware says exist.
+.Bl -tag -width "ccp2tx" -offset indent
+.It sdcard
+id 0.
+Critical: never switched off.
+.It uart0
+id 1
+.It uart1
+id 2
+.It usb
+id 3
+.It i2c0
+id 4
+.It i2c1
+id 5
+.It i2c2
+id 6
+.It spi
+id 7
+.It ccp2tx
+id 8
+.It id9
+id 9, Zero 2 W, Pi 4 and Pi 3 B.
+.It id10
+id 10, Zero 2 W only.
+.El
+.Pp
+The vendor's property interface lists ids 9 and 10 without naming the
+device behind them, so they are named by number.
+On the Zero 2 W the firmware reports both and switches them.
+On the Pi 4 it switches id 9; switching id 10 off there stalled the
+firmware mailbox until the next boot, so id 10 is not offered.
+Reading the domains while
+.Xr powerd 8
+changes the clock through the same mailbox did not stall it.
+.Pp
+Switching is off unless
+.Va hw.rpipower.allow_control
+is 1.
+Powering a domain up asks the firmware to wait until the power is stable;
+the result is read back, and a change that did not take is reported as
+.Er EIO .
+.Pp
+Unloading the module puts back every domain the module switched to the
+state found at attach.
+If one cannot be put back, the unload fails and the module stays loaded.
+A domain left alone is never touched.
+.Sh HARDWARE
+The
+.Nm
+driver supports the Raspberry Pi 4 Model B, the Raspberry Pi 3 Model B,
+the Raspberry Pi 2 Model B v1.1 and the Raspberry Pi Zero 2 W.
+It does not attach on the Raspberry Pi 5.
+.Sh LOADER TUNABLES
+.Bl -tag -width "hw.rpipower.allow_control"
+.It Va hw.rpipower.allow_control
+(integer, default 0)
+Set to 1 to let the
+.Va enable
+sysctls write.
+.El
+.Sh SYSCTL VARIABLES
+.Bl -tag -width "dev.rpipower.0.domain.name.settle_us"
+.It Va hw.rpipower.allow_control
+(read-only, integer)
+The tunable above.
+.It Va dev.rpipower.0.board
+(read-only, string)
+The board profile in use, for example
+.Dq Raspberry Pi Zero 2 W .
+.It Va dev.rpipower.0.domain. Ns Ar name Ns Va .id
+(read-only, unsigned integer)
+The firmware device id.
+.It Va dev.rpipower.0.domain. Ns Ar name Ns Va .state
+(read-only, integer)
+1 when the firmware reports the domain on, 0 when off.
+Each read asks the firmware.
+.It Va dev.rpipower.0.domain. Ns Ar name Ns Va .enable
+(read-write, integer)
+Reads as
+.Va state .
+Writing 0 or 1 switches the domain.
+Fails with
+.Er EPERM
+unless
+.Va hw.rpipower.allow_control
+is 1, with
+.Er EBUSY
+when switching off the critical domain, and with
+.Er EINVAL
+for any other value.
+.It Va dev.rpipower.0.domain. Ns Ar name Ns Va .settle_us
+(read-only, unsigned integer)
+The time in microseconds the firmware says the power needs to be stable;
+0 when it did not say.
+.It Va dev.rpipower.0.throttled.raw
+(read-only, unsigned integer)
+The answer of the firmware's
+.Cm get_throttled
+command as a number.
+.It Va dev.rpipower.0.throttled.now. Ns Ar flag
+(read-only, unsigned integer)
+0 or 1, bits 0 to 3 of that answer: what holds at the moment.
+.It Va dev.rpipower.0.throttled.since_boot. Ns Ar flag
+(read-only, unsigned integer)
+0 or 1, bits 16 to 19 of that answer: what has happened since boot.
+.El
+.Pp
+The
+.Ar flag
+is
+.Cm under_voltage ,
+.Cm arm_freq_capped ,
+.Cm throttled
+or
+.Cm soft_temp_limit .
+The
+.Va throttled
+nodes exist only when the firmware answers
+.Cm get_throttled
+at attach.
+The Raspberry Pi 3 Model B firmware tested answers; the Raspberry Pi 4
+firmware tested does not, and the module
+attaches without them and logs one line.
+The driver sends no other command string.
+Each read asks the firmware at most once a second; a failed read returns
+its error to the reader.
+.Sh SEE ALSO
+.Xr rpifreq 4 ,
+.Xr rpirng 4 ,
+.Xr rpitemp 4 ,
+.Xr rpiwdog 4 ,
+.Xr loader.conf 5 ,
+.Xr powerd 8 ,
+.Xr sysctl 8
+.Sh HISTORY
+The
+.Nm
+driver first appeared in the
+.Pa freebsd-rpi-soc
+project in 2026.
+.Sh AUTHORS
+The
+.Nm
+driver was written by
+.An spagu .
+.Sh CAVEATS
+The module has been loaded and measured on a Zero 2 W, a Pi 4 and a Pi 3 B.
+On the Pi 3 B the firmware switches
+.Li id9
+and refuses a switch of
+.Li i2c0 ;
+it also knows id 10, which is not offered there.
+On the Pi 4 the firmware's USB is id 3 and its id 6 is I2C2, while the
+device tree names index 6 for the USB nodes.
+On the Pi 4 the firmware switches
+.Li id9
+and ignores a switch of ids 2 and 4 to 8; ids 0, 1 and 3 were not tried.
+.Pp
+The domain index in the device tree's
+.Li power-domains
+references is not the firmware device id used here.
+The module takes only the presence of the
+.Li raspberrypi,bcm2835-power
+node from the device tree, never an index.
+The firmware tags are those of the vendor's property interface; the
+domain tags of the newer interface are not used.
+.Pp
+The state the firmware reports is its own record, not whether a
+peripheral is in use: on the Zero 2 W it reports
+.Li i2c1 ,
+.Li uart0
+and
+.Li uart1
+off while those blocks work.
+The firmware on the Zero 2 W ignores a switch of
+.Li uart1 ,
+.Li i2c0 ,
+.Li i2c1 ,
+.Li i2c2 ,
+.Li spi
+and
+.Li ccp2tx :
+the state stays off and the write fails with
+.Er EIO .
+It switches
+.Li id9
+and
+.Li id10
+on and off; what they power is not known.
+On the Pi 4 the firmware ignores a switch of
+.Li uart1 ,
+.Li i2c0 ,
+.Li i2c1 ,
+.Li i2c2 ,
+.Li spi
+and
+.Li ccp2tx
+in the same way, and switches
+.Li id9 .
+.Pp
+Switching a domain off stops the peripheral behind it.
+Only the SD card is protected; switching off the console UART, the USB host
+or a bus a running driver uses will break that driver.
+Any switching is the responsibility of whoever sets
+.Va hw.rpipower.allow_control .

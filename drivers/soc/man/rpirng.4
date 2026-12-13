@@ -1,0 +1,116 @@
+.\"-
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\"
+.\" Copyright (c) 2026 spagu
+.\"
+.Dd December 12, 2026
+.Dt RPIRNG 4
+.Os
+.Sh NAME
+.Nm rpirng
+.Nd Raspberry Pi hardware random number generator for random(4)
+.Sh SYNOPSIS
+To load the module at boot time, place the following line in
+.Xr rc.conf 5 :
+.Bd -literal -offset indent
+kld_list="rpirng"
+.Ed
+.Pp
+To load it by hand:
+.Dl kldload rpirng
+.Sh DESCRIPTION
+The
+.Nm
+module makes
+.Xr random 4
+use the hardware random number generator of the Raspberry Pi.
+It works in one of two modes, chosen when it loads and shown in
+.Va hw.rpirng.mode :
+.Bl -tag -width "bcmrng"
+.It Li bcmrng
+The kernel's bcmrng driver reads the generator, but it never registers an
+entropy source, so
+.Xr random 4
+drops its data.
+.Nm
+registers the source in its place and does not touch the hardware.
+If the kernel's driver registers a source itself, the load fails with
+.Er EEXIST .
+.It Li own
+The kernel has no driver for the generator.
+.Nm
+reads it, whenever
+.Xr random 4
+asks for data, and registers the source.
+.El
+.Pp
+In mode
+.Li own
+a read takes what the hardware holds at that moment and never waits.
+A generator that stays empty for too long is stopped and started again, and
+the restart is counted.
+Unloading removes the source and puts the registers back as they were.
+.Sh HARDWARE
+.Bl -column "Raspberry Pi 2 Model B v1.1" "bcmrng" -compact
+.It Sy Board Ta Sy Mode
+.It Raspberry Pi 5 Model B Ta own
+.It Raspberry Pi 4 Model B Ta bcmrng
+.It Raspberry Pi 3 Model B Ta bcmrng
+.It Raspberry Pi Zero 2 W Ta bcmrng
+.It Raspberry Pi 2 Model B v1.1 Ta own
+.El
+.Sh LOADER TUNABLES
+The module has no loader tunables.
+.Sh SYSCTL VARIABLES
+The counters exist in mode
+.Li own
+only and start from zero at each load.
+.Bl -tag -width "hw.rpirng.resets"
+.It Va hw.rpirng.mode
+(read-only, string)
+.Li own
+or
+.Li bcmrng .
+.It Va hw.rpirng.bytes
+(read-only, 64-bit unsigned integer)
+Bytes delivered to
+.Xr random 4 .
+.It Va hw.rpirng.resets
+(read-only, 64-bit unsigned integer)
+Stops and restarts after a stall.
+.It Va hw.rpirng.empty
+(read-only, 64-bit unsigned integer)
+Reads that found the FIFO empty.
+.El
+.Sh EXAMPLES
+Check that the source is in use:
+.Bd -literal -offset indent
+sysctl hw.rpirng.mode kern.random.random_sources
+.Ed
+.Sh SEE ALSO
+.Xr random 4 ,
+.Xr rpifreq 4 ,
+.Xr rpitemp 4 ,
+.Xr rpiwdog 4 ,
+.Xr rc.conf 5 ,
+.Xr sysctl 8
+.Sh HISTORY
+The
+.Nm
+driver first appeared in the
+.Pa freebsd-rpi-soc
+project in 2026.
+.Sh AUTHORS
+The
+.Nm
+driver was written by
+.An spagu .
+.Sh CAVEATS
+Do not load the module from
+.Xr loader.conf 5 :
+the kernel's driver is not attached that early, and on the boards that use
+it the load fails with
+.Er ENXIO .
+.Pp
+The module depends on
+.Dq random_harvestq .
