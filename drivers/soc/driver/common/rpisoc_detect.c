@@ -5,8 +5,8 @@
  */
 
 /*
- * Finding the board and mapping blocks by physical address.  See
- * rpisoc_detect.h.  Under the Pi 5's UEFI firmware FreeBSD has no
+ * The profile of the running board, and mapping blocks by physical
+ * address.  See rpisoc_detect.h.  Under the Pi 5's UEFI firmware FreeBSD has no
  * device tree and the ACPI tables list none of these blocks, so there
  * is no bus resource to ask for: the blocks are mapped by address.
  */
@@ -18,37 +18,14 @@
 #include <vm/vm.h>
 #include <vm/pmap.h>
 
-#include <dev/ofw/openfirm.h>
-#include <dev/ofw/ofw_bus_subr.h>
-
+#include "rpi_detect.h"
 #include "rpisoc_detect.h"
-
-static bool
-rpisocRootCompatible(const char *compat, void *arg)
-{
-	phandle_t root = *(phandle_t *)arg;
-
-	return (ofw_bus_node_is_compatible(root, compat) != 0);
-}
 
 const struct rpisocProfile *
 rpisocDetect(void)
 {
-	const struct rpisocProfile *profile;
-	phandle_t root;
-	char *product;
 
-	product = kern_getenv("smbios.system.product");
-	profile = rpisocProfileBySmbios(product);
-	if (product != NULL)
-		freeenv(product);
-	if (profile != NULL)
-		return (profile);
-
-	root = OF_finddevice("/");
-	if (root == -1)
-		return (NULL);
-	return (rpisocProfileByFdt(rpisocRootCompatible, &root));
+	return (rpisocProfileOf(rpiBoardDetect()));
 }
 
 volatile uint32_t *

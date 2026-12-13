@@ -75,7 +75,8 @@ rpitempStart(const struct rpisocProfile *profile, rpitempReadFn *readFn,
 		atomic_store_rel_int(&sc->active, 0);
 		return (error);
 	}
-	printf("rpitemp: %s, coefficients %d, %d from %s\n", profile->name,
+	printf("rpitemp: %s, coefficients %d, %d from %s\n",
+	    rpiBoardName(profile->board),
 	    sc->coeff.slope, sc->coeff.offset,
 	    sc->coeffSource == RPITEMP_COEFF_DT ? "the device tree" :
 	    "the board profile");

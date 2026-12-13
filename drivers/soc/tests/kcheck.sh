@@ -40,7 +40,7 @@ done
 
 # KLD_MODULE: as in a module build, so sys/kpilite.h needs no offset.inc.
 fail=0
-for f in common/rpisoc_board common/rpisoc_gencmd common/rpisoc_fwtext common/rpisoc_fwq rpifreq/rpifreq_gencmd rpifreq/rpifreq_ident \
+for f in ../../../common/rpi_board ../../../common/rpi_detect common/rpisoc_board common/rpisoc_gencmd common/rpisoc_fwtext common/rpisoc_fwq rpifreq/rpifreq_gencmd rpifreq/rpifreq_ident \
     rpipower/rpipower_throttled rpifreq/rpifreq rpifreq/rpifreq_fw \
     rpifreq/rpifreq_mbox rpipower/rpipower rpipower/rpipower_sysctl rpitemp/rpitemp_conv rpitemp/rpitemp_hw \
     rpifreq/rpifreq_prop rpifreq/rpifreq_levels rpifreq/rpifreq_mbox_hw \
@@ -59,7 +59,7 @@ for f in common/rpisoc_board common/rpisoc_gencmd common/rpisoc_fwtext common/rp
 	$cc $opts -D_KERNEL -DKLD_MODULE -nostdinc -ffreestanding -fsyntax-only \
 	    -std=gnu17 -Werror -Wall -Wstrict-prototypes -Wmissing-prototypes \
 	    -Wundef -Wno-pointer-sign -I"$build" -I"$sysdir" \
-	    -I"$drv/common" -I"$drv/$(dirname "$f")" -I"$drv/rpibscs" -I"$drv/../tools" \
+	    -I"$drv/common" -I"$drv/../../../common" -I"$drv/$(dirname "$f")" -I"$drv/rpibscs" -I"$drv/../tools" \
 	    -include opt_global.h "$drv/$f.c" || { echo "kcheck: FAIL $f.c" >&2; fail=1; }
 done
 [ $fail -eq 0 ] && echo "kcheck: ok"

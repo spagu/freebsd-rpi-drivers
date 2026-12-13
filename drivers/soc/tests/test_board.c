@@ -8,26 +8,9 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <string.h>
 
 #include "check.h"
 #include "rpisoc_board.h"
-
-static bool
-matchName(const char *compat, void *arg)
-{
-
-	return (strcmp(compat, (const char *)arg) == 0);
-}
-
-static bool
-matchNone(const char *compat, void *arg)
-{
-
-	(void)compat;
-	(void)arg;
-	return (false);
-}
 
 /* rpisocDmaBusAddr: inside, at the edges, outside, and overflow. */
 static void
@@ -71,9 +54,9 @@ testMboxClientOn(void)
 	const struct rpisocProfile *pi5, *pi4, *zero;
 	struct rpisocProfile p;
 
-	pi5 = rpisocProfileBySmbios("Raspberry Pi 5 Model B");
-	pi4 = rpisocProfileByFdt(matchName, "raspberrypi,4-model-b");
-	zero = rpisocProfileByFdt(matchName, "raspberrypi,model-zero-2-w");
+	pi5 = rpisocProfileOf(RPI_BOARD_PI5);
+	pi4 = rpisocProfileOf(RPI_BOARD_PI4);
+	zero = rpisocProfileOf(RPI_BOARD_ZERO2W);
 	CHECK(pi5 != NULL && pi4 != NULL && zero != NULL);
 	if (pi5 == NULL || pi4 == NULL || zero == NULL)
 		return;
@@ -104,9 +87,9 @@ main(void)
 {
 	const struct rpisocProfile *p;
 
-	/* SMBIOS: the Pi 5 only, exact name. */
-	p = rpisocProfileBySmbios("Raspberry Pi 5 Model B");
-	CHECK(p != NULL && p->board == RPISOC_BOARD_PI5);
+	/* Pi 5: every block by address. */
+	p = rpisocProfileOf(RPI_BOARD_PI5);
+	CHECK(p != NULL && p->board == RPI_BOARD_PI5);
 	CHECK(p != NULL && p->temp.base == 0x107d542000UL);
 	CHECK(p != NULL && p->temp.reg == 0x200);
 	CHECK(p != NULL && p->temp.slope == -550 && p->temp.offset == 450000);
@@ -126,15 +109,11 @@ main(void)
 	CHECK(p != NULL && p->bscs.busBase == 0);	/* rpibscs: no block */
 	CHECK(p != NULL && p->auxSpiClockId == 0);	/* no aux SPI on the Pi 5 */
 	CHECK(p != NULL && p->pmicAddr == 0);		/* rpipmic: Pi 4 only */
-	CHECK(rpisocProfileBySmbios(NULL) == NULL);
-	CHECK(rpisocProfileBySmbios("") == NULL);
-	CHECK(rpisocProfileBySmbios("Raspberry Pi 5 Model B Rev 1.0") == NULL);
-	/* An FDT match string is not an SMBIOS product. */
-	CHECK(rpisocProfileBySmbios("raspberrypi,4-model-b") == NULL);
+	CHECK(rpisocProfileOf(RPI_BOARD_UNKNOWN) == NULL);
 
 	/* Device tree: Pi 4 and Zero 2 W, blocks not by address. */
-	p = rpisocProfileByFdt(matchName, "raspberrypi,4-model-b");
-	CHECK(p != NULL && p->board == RPISOC_BOARD_PI4);
+	p = rpisocProfileOf(RPI_BOARD_PI4);
+	CHECK(p != NULL && p->board == RPI_BOARD_PI4);
 	CHECK(p != NULL && p->temp.base == 0 && p->wdogBase == 0 &&
 	    p->rngBase == 0 && p->mboxBase == 0);
 	CHECK(p != NULL && p->temp.slope == -487 && p->temp.offset == 410040);
@@ -151,8 +130,8 @@ main(void)
 	CHECK(p != NULL && p->auxSpiClockId == 4);	/* firmware CORE clock */
 	CHECK(p != NULL && p->pmicAddr == 0x2d);	/* MxL7704, datasheet */
 
-	p = rpisocProfileByFdt(matchName, "raspberrypi,model-zero-2-w");
-	CHECK(p != NULL && p->board == RPISOC_BOARD_ZERO2W);
+	p = rpisocProfileOf(RPI_BOARD_ZERO2W);
+	CHECK(p != NULL && p->board == RPI_BOARD_ZERO2W);
 	CHECK(p != NULL && p->temp.reg == 0x04 && p->temp.validMask == 1u << 10);
 	CHECK(p != NULL && p->temp.slope == -538 && p->temp.offset == 412000);
 	/* Ids 0..8 and the unnamed 9 and 10, which switch there [M]. */
@@ -167,9 +146,8 @@ main(void)
 	CHECK(p != NULL && p->pmicAddr == 0);
 
 	/* Pi 3 B: the Zero 2 W's BCM2837 sensor; id 9 measured, id 10 not. */
-	p = rpisocProfileByFdt(matchName, "raspberrypi,3-model-b");
-	CHECK(p != NULL && p->board == RPISOC_BOARD_PI3);
-	CHECK(p != NULL && strcmp(p->name, "Raspberry Pi 3 Model B") == 0);
+	p = rpisocProfileOf(RPI_BOARD_PI3);
+	CHECK(p != NULL && p->board == RPI_BOARD_PI3);
 	CHECK(p != NULL && p->temp.base == 0 && p->wdogBase == 0 &&
 	    p->rngBase == 0 && p->mboxBase == 0);
 	CHECK(p != NULL && p->temp.reg == 0x04 && p->temp.validMask == 1u << 10);
@@ -185,9 +163,8 @@ main(void)
 	CHECK(p != NULL && p->pmicAddr == 0);
 
 	/* Pi 2 B v1.1 (BCM2836, armv7): its own offset; ids 0..8 only. */
-	p = rpisocProfileByFdt(matchName, "raspberrypi,2-model-b");
-	CHECK(p != NULL && p->board == RPISOC_BOARD_PI2);
-	CHECK(p != NULL && strcmp(p->name, "Raspberry Pi 2 Model B") == 0);
+	p = rpisocProfileOf(RPI_BOARD_PI2);
+	CHECK(p != NULL && p->board == RPI_BOARD_PI2);
 	CHECK(p != NULL && p->temp.base == 0 && p->wdogBase == 0 &&
 	    p->rngBase == 0x3f104000UL && p->rngBcm2835 &&
 	    p->mboxBase == 0);
@@ -202,10 +179,6 @@ main(void)
 	    p->bscs.pin[0] == 18 && p->bscs.pin[3] == 21);
 	CHECK(p != NULL && p->auxSpiClockId == 4);
 	CHECK(p != NULL && p->pmicAddr == 0);
-
-	/* The SMBIOS name is not a device tree compatible string. */
-	CHECK(rpisocProfileByFdt(matchName, "Raspberry Pi 5 Model B") == NULL);
-	CHECK(rpisocProfileByFdt(matchNone, NULL) == NULL);
 
 	testDmaBusAddr();
 	testMboxClientOn();

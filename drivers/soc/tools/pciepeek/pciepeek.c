@@ -185,7 +185,7 @@ peekEvent(module_t mod, int what, void *arg)
 	switch (what) {
 	case MOD_LOAD:
 		profile = rpisocDetect();
-		if (profile == NULL || profile->board != RPISOC_BOARD_PI5)
+		if (profile == NULL || profile->board != RPI_BOARD_PI5)
 			return (ENXIO);
 		/* Controller 0 is never mapped: the firmware leaves it alone. */
 		for (ctrl = PCIEDUMP_CTRL_EXT; ctrl < PCIEDUMP_NCTRL; ctrl++) {

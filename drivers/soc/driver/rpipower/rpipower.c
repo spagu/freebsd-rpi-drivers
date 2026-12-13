@@ -188,7 +188,7 @@ rpipowerAttach(device_t dev)
 	profile = rpipowerProfile();
 	if (profile == NULL)
 		return (ENXIO);
-	sc->board = profile->name;
+	sc->board = rpiBoardName(profile->board);
 	sc->fwDev = rpipowerFwFind();
 	if (sc->fwDev == NULL) {
 		device_printf(dev, "no attached bcm2835_firmware device\n");

@@ -65,13 +65,13 @@ enum softwirePullKind {
 
 /* What differs between the boards: the scheme and the pins allowed. */
 struct softwireBoard {
-	enum rpisocBoard	board;
+	enum rpiBoard	board;
 	enum softwireScheme	scheme;
 	uint64_t		allowMask;	/* bit = GPIO number */
 };
 
 /* The board's entry, NULL for a board without one (Pi 5, unknown). */
-const struct softwireBoard *softwireBoardFind(enum rpisocBoard board);
+const struct softwireBoard *softwireBoardFind(enum rpiBoard board);
 
 struct softwirePull {
 	volatile uint32_t	*gpio;		/* mapped GPIO block */

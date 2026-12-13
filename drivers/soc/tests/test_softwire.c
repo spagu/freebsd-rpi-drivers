@@ -94,17 +94,17 @@ testBoards(void)
 {
 	const struct softwireBoard *b;
 
-	b = softwireBoardFind(RPISOC_BOARD_PI4);
+	b = softwireBoardFind(RPI_BOARD_PI4);
 	CHECK(b != NULL && b->scheme == SOFTWIRE_SCHEME_BCM2711);
 	CHECK(b != NULL && b->allowMask ==
 	    (0xfull << 8 | 0xfull << 18));
-	b = softwireBoardFind(RPISOC_BOARD_ZERO2W);
+	b = softwireBoardFind(RPI_BOARD_ZERO2W);
 	CHECK(b != NULL && b->scheme == SOFTWIRE_SCHEME_BCM2835);
 	CHECK(b != NULL && b->allowMask == 0xfull << 18);
-	CHECK(softwireBoardFind(RPISOC_BOARD_PI3) != NULL);
-	CHECK(softwireBoardFind(RPISOC_BOARD_PI2) != NULL);
-	CHECK(softwireBoardFind(RPISOC_BOARD_PI5) == NULL);
-	CHECK(softwireBoardFind((enum rpisocBoard)99) == NULL);
+	CHECK(softwireBoardFind(RPI_BOARD_PI3) != NULL);
+	CHECK(softwireBoardFind(RPI_BOARD_PI2) != NULL);
+	CHECK(softwireBoardFind(RPI_BOARD_PI5) == NULL);
+	CHECK(softwireBoardFind((enum rpiBoard)99) == NULL);
 }
 
 static void
@@ -113,7 +113,7 @@ testPinCheck(void)
 	struct softwirePull p;
 
 	resetRegs();
-	softwirePullInit(&p, regs, softwireBoardFind(RPISOC_BOARD_ZERO2W),
+	softwirePullInit(&p, regs, softwireBoardFind(RPI_BOARD_ZERO2W),
 	    fakeWait, NULL);
 	CHECK(softwirePinCheck(&p, 19) == SOFTWIRE_OK);	/* input */
 	setFsel(19, 3);					/* alt4 */
@@ -125,7 +125,7 @@ testPinCheck(void)
 	CHECK(softwirePinCheck(&p, 22) == SOFTWIRE_E_PIN);
 	CHECK(softwirePinCheck(&p, 64) == SOFTWIRE_E_PIN);
 	CHECK(softwirePinCheck(&p, 200) == SOFTWIRE_E_PIN);
-	softwirePullInit(&p, regs, softwireBoardFind(RPISOC_BOARD_PI4),
+	softwirePullInit(&p, regs, softwireBoardFind(RPI_BOARD_PI4),
 	    fakeWait, NULL);
 	setFsel(10, 7);
 	CHECK(softwirePinCheck(&p, 10) == SOFTWIRE_OK);
@@ -139,7 +139,7 @@ testDrive(void)
 	struct softwirePull p;
 
 	resetRegs();
-	softwirePullInit(&p, regs, softwireBoardFind(RPISOC_BOARD_PI3),
+	softwirePullInit(&p, regs, softwireBoardFind(RPI_BOARD_PI3),
 	    fakeWait, NULL);
 	setFsel(18, 7);
 	setFsel(19, 7);
@@ -162,7 +162,7 @@ testPull2835(void)
 	struct softwirePull p;
 
 	resetRegs();
-	softwirePullInit(&p, regs, softwireBoardFind(RPISOC_BOARD_PI3),
+	softwirePullInit(&p, regs, softwireBoardFind(RPI_BOARD_PI3),
 	    fakeWait, NULL);
 	CHECK(p.used == 0 && p.saved[0] == 0);
 	softwirePullSet(&p, 19, SOFTWIRE_PULL_UP);
@@ -192,7 +192,7 @@ testPull2711(void)
 	resetRegs();
 	regs[SOFTWIRE_PUP0 + 1] = 0xffffffffu;	/* pins 16 to 31: all 3 */
 	regs[SOFTWIRE_PUP0 + 0] = 0x00200000u;	/* pin 10: down (2) */
-	softwirePullInit(&p, regs, softwireBoardFind(RPISOC_BOARD_PI4),
+	softwirePullInit(&p, regs, softwireBoardFind(RPI_BOARD_PI4),
 	    fakeWait, NULL);
 	CHECK(p.saved[1] == 0xffffffffu && p.saved[0] == 0x00200000u);
 	softwirePullSet(&p, 19, SOFTWIRE_PULL_UP);
@@ -218,7 +218,7 @@ testLevel(void)
 	struct softwirePull p;
 
 	resetRegs();
-	softwirePullInit(&p, regs, softwireBoardFind(RPISOC_BOARD_PI3),
+	softwirePullInit(&p, regs, softwireBoardFind(RPI_BOARD_PI3),
 	    fakeWait, NULL);
 	regs[SOFTWIRE_GPLEV0] = 1u << 19;
 	CHECK(softwireLevel(&p, 19) == 1);
@@ -286,7 +286,7 @@ testMirror(void)
 	/* Source starts high; two edges; run ends by the stop callback. */
 	resetRegs();
 	regs[SOFTWIRE_GPLEV0] = 1u << 20;
-	softwirePullInit(&p, regs, softwireBoardFind(RPISOC_BOARD_ZERO2W),
+	softwirePullInit(&p, regs, softwireBoardFind(RPI_BOARD_ZERO2W),
 	    fakeWait, NULL);
 	memset(&m, 0, sizeof(m));
 	m.src = 20;
@@ -313,7 +313,7 @@ testMirror(void)
 
 	/* A slow pass that moved the pull is reported as the change worst. */
 	resetRegs();
-	softwirePullInit(&p, regs, softwireBoardFind(RPISOC_BOARD_ZERO2W),
+	softwirePullInit(&p, regs, softwireBoardFind(RPI_BOARD_ZERO2W),
 	    fakeWait, NULL);
 	memset(&m, 0, sizeof(m));
 	m.src = 20;
@@ -329,7 +329,7 @@ testMirror(void)
 
 	/* Ends by the duration. */
 	resetRegs();
-	softwirePullInit(&p, regs, softwireBoardFind(RPISOC_BOARD_ZERO2W),
+	softwirePullInit(&p, regs, softwireBoardFind(RPI_BOARD_ZERO2W),
 	    fakeWait, NULL);
 	memset(&m, 0, sizeof(m));
 	softwireMirrorRun(&p, 20, 19, 1000, &clk, &st);
@@ -338,7 +338,7 @@ testMirror(void)
 
 	/* Mean of no loops is 0: stopped before the first pass. */
 	resetRegs();
-	softwirePullInit(&p, regs, softwireBoardFind(RPISOC_BOARD_ZERO2W),
+	softwirePullInit(&p, regs, softwireBoardFind(RPI_BOARD_ZERO2W),
 	    fakeWait, NULL);
 	memset(&m, 0, sizeof(m));
 	m.stopAfter = 1;

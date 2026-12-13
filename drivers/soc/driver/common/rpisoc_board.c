@@ -79,10 +79,7 @@
 
 static const struct rpisocProfile rpisocProfiles[] = {
 	{
-		.board = RPISOC_BOARD_PI5,
-		.name = "Raspberry Pi 5 Model B",
-		.matchBy = RPISOC_MATCH_SMBIOS,
-		.match = "Raspberry Pi 5 Model B",
+		.board = RPI_BOARD_PI5,
 		.temp = {
 			.base = 0x107d542000UL,	/* AVS monitor */
 			.reg = 0x200,
@@ -116,10 +113,7 @@ static const struct rpisocProfile rpisocProfiles[] = {
 		.mboxClientOn = true,
 	},
 	{
-		.board = RPISOC_BOARD_PI4,
-		.name = "Raspberry Pi 4 Model B",
-		.matchBy = RPISOC_MATCH_FDT,
-		.match = "raspberrypi,4-model-b",
+		.board = RPI_BOARD_PI4,
 		.temp = {
 			.reg = 0x200,		/* in the AVS monitor */
 			.validMask = (1u << 16) | (1u << 10),
@@ -139,10 +133,7 @@ static const struct rpisocProfile rpisocProfiles[] = {
 		.pmicAddr = RPISOC_PMIC_ADDR_MXL7704,
 	},
 	{
-		.board = RPISOC_BOARD_ZERO2W,
-		.name = "Raspberry Pi Zero 2 W",
-		.matchBy = RPISOC_MATCH_FDT,
-		.match = "raspberrypi,model-zero-2-w",
+		.board = RPI_BOARD_ZERO2W,
 		.temp = {
 			.reg = 0x04,		/* TSENSSTAT */
 			.validMask = 1u << 10,
@@ -171,10 +162,7 @@ static const struct rpisocProfile rpisocProfiles[] = {
 		 * switch-off stalls the Pi 4 mailbox and is not tried here.
 		 * Same oscillator and PLLD figures as the Zero 2 W [R].
 		 */
-		.board = RPISOC_BOARD_PI3,
-		.name = "Raspberry Pi 3 Model B",
-		.matchBy = RPISOC_MATCH_FDT,
-		.match = "raspberrypi,3-model-b",
+		.board = RPI_BOARD_PI3,
 		.temp = {
 			.reg = 0x04,		/* TSENSSTAT */
 			.validMask = 1u << 10,
@@ -201,10 +189,7 @@ static const struct rpisocProfile rpisocProfiles[] = {
 		 * [M: ofwdump on the board].  Power ids above 8 are not
 		 * tried here, so the vendor's list only.
 		 */
-		.board = RPISOC_BOARD_PI2,
-		.name = "Raspberry Pi 2 Model B",
-		.matchBy = RPISOC_MATCH_FDT,
-		.match = "raspberrypi,2-model-b",
+		.board = RPI_BOARD_PI2,
 		.temp = {
 			.reg = 0x04,		/* TSENSSTAT */
 			.validMask = 1u << 10,
@@ -231,27 +216,12 @@ static const struct rpisocProfile rpisocProfiles[] = {
 #define	RPISOC_NPROFILES	(sizeof(rpisocProfiles) / sizeof(rpisocProfiles[0]))
 
 const struct rpisocProfile *
-rpisocProfileBySmbios(const char *product)
-{
-	size_t i;
-
-	if (product == NULL)
-		return (NULL);
-	for (i = 0; i < RPISOC_NPROFILES; i++)
-		if (rpisocProfiles[i].matchBy == RPISOC_MATCH_SMBIOS &&
-		    strcmp(rpisocProfiles[i].match, product) == 0)
-			return (&rpisocProfiles[i]);
-	return (NULL);
-}
-
-const struct rpisocProfile *
-rpisocProfileByFdt(bool (*isCompatible)(const char *, void *), void *arg)
+rpisocProfileOf(enum rpiBoard board)
 {
 	size_t i;
 
 	for (i = 0; i < RPISOC_NPROFILES; i++)
-		if (rpisocProfiles[i].matchBy == RPISOC_MATCH_FDT &&
-		    isCompatible(rpisocProfiles[i].match, arg))
+		if (rpisocProfiles[i].board == board)
 			return (&rpisocProfiles[i]);
 	return (NULL);
 }

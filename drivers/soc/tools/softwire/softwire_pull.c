@@ -20,15 +20,15 @@
  * (SPI0, BSC slave there).  The Pi 5 has a different GPIO block.
  */
 static const struct softwireBoard softwireBoards[] = {
-	{ RPISOC_BOARD_PI4, SOFTWIRE_SCHEME_BCM2711,
+	{ RPI_BOARD_PI4, SOFTWIRE_SCHEME_BCM2711,
 	    PINS(18, 19, 20, 21) | PINS(8, 9, 10, 11) },
-	{ RPISOC_BOARD_ZERO2W, SOFTWIRE_SCHEME_BCM2835, PINS(18, 19, 20, 21) },
-	{ RPISOC_BOARD_PI3, SOFTWIRE_SCHEME_BCM2835, PINS(18, 19, 20, 21) },
-	{ RPISOC_BOARD_PI2, SOFTWIRE_SCHEME_BCM2835, PINS(18, 19, 20, 21) },
+	{ RPI_BOARD_ZERO2W, SOFTWIRE_SCHEME_BCM2835, PINS(18, 19, 20, 21) },
+	{ RPI_BOARD_PI3, SOFTWIRE_SCHEME_BCM2835, PINS(18, 19, 20, 21) },
+	{ RPI_BOARD_PI2, SOFTWIRE_SCHEME_BCM2835, PINS(18, 19, 20, 21) },
 };
 
 const struct softwireBoard *
-softwireBoardFind(enum rpisocBoard board)
+softwireBoardFind(enum rpiBoard board)
 {
 	unsigned int i;
 

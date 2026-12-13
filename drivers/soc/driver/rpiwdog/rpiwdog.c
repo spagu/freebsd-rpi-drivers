@@ -97,7 +97,7 @@ rpiwdogLoad(void)
 	}
 	if (profile->wdogBase == 0) {
 		printf("rpiwdog: %s: the tree's bcmwd covers the watchdog\n",
-		    profile->name);
+		    rpiBoardName(profile->board));
 		return (ENXIO);
 	}
 
@@ -112,7 +112,7 @@ rpiwdogLoad(void)
 	sc->timeoutMs = 0;
 	sc->armedCount = 0;
 	sc->tag = EVENTHANDLER_REGISTER(watchdog_list, rpiwdogHandler, sc, 0);
-	printf("rpiwdog: %s, block at 0x%jx, %s\n", profile->name,
+	printf("rpiwdog: %s, block at 0x%jx, %s\n", rpiBoardName(profile->board),
 	    (uintmax_t)sc->base,
 	    rpiwdogHwIsArmed(sc->regs) ? "already armed" : "idle");
 	return (0);

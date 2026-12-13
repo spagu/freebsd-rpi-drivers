@@ -76,7 +76,8 @@ rpitempSysctlAttach(struct rpitempSoftc *sc)
 	    rpitempSysctlCount, "IU",
 	    "Readings that were invalid or implausible");
 	SYSCTL_ADD_STRING(&sc->sysctlCtx, list, OID_AUTO, "board", CTLFLAG_RD,
-	    __DECONST(char *, sc->profile->name), 0, "Board the sensor is on");
+	    __DECONST(char *,
+	    rpiBoardName(sc->profile->board)), 0, "Board the sensor is on");
 	SYSCTL_ADD_INT(&sc->sysctlCtx, list, OID_AUTO, "slope", CTLFLAG_RD,
 	    &sc->coeff.slope, 0, "Milli-degrees C per count");
 	SYSCTL_ADD_INT(&sc->sysctlCtx, list, OID_AUTO, "offset", CTLFLAG_RD,

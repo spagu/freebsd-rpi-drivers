@@ -114,7 +114,8 @@ softwireSysctlAttach(struct softwireSoftc *sc)
 	SYSCTL_ADD_STRING(&sc->sysctlCtx, list, OID_AUTO, "pins",
 	    CTLFLAG_RD, sc->pinsText, 0, "The BSC slave pins of the board");
 	SYSCTL_ADD_STRING(&sc->sysctlCtx, list, OID_AUTO, "board",
-	    CTLFLAG_RD, __DECONST(char *, sc->profile->name), 0,
+	    CTLFLAG_RD, __DECONST(char *,
+	    rpiBoardName(sc->profile->board)), 0,
 	    "Board profile");
 }
 

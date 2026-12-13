@@ -93,7 +93,7 @@ rpibscsLoad(struct rpibscsSoftc *sc)
 		return (ENXIO);
 	}
 	sc->bscs = profile->bscs;
-	sc->board = profile->name;
+	sc->board = rpiBoardName(profile->board);
 	sc->pollUs = RPIBSCS_POLL_US_DEFAULT;
 	sc->address = 0;
 	memset(&sc->stat, 0, sizeof(sc->stat));	/* counters of an earlier load */

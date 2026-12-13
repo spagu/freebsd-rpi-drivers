@@ -26,19 +26,7 @@
 #include <stdint.h>
 #endif
 
-enum rpisocBoard {
-	RPISOC_BOARD_PI4 = 1,
-	RPISOC_BOARD_ZERO2W,
-	RPISOC_BOARD_PI5,
-	RPISOC_BOARD_PI3,
-	RPISOC_BOARD_PI2,	/* v1.1, BCM2836, armv7 */
-};
-
-/* How a profile is recognised. */
-enum rpisocMatch {
-	RPISOC_MATCH_SMBIOS,	/* kenv smbios.system.product, exact */
-	RPISOC_MATCH_FDT,	/* compatible string of the device tree root */
-};
+#include "rpi_board.h"
 
 /*
  * Temperature in milli-degrees Celsius:
@@ -114,10 +102,7 @@ struct rpisocBscsProfile {
  * this board: the device tree attaches the tree's own driver instead.
  */
 struct rpisocProfile {
-	enum rpisocBoard	board;
-	const char		*name;		/* for messages and sysctls */
-	enum rpisocMatch	matchBy;
-	const char		*match;
+	enum rpiBoard		board;
 	struct rpisocTempProfile temp;
 	uint64_t		wdogBase;	/* power management block */
 	uint64_t		rngBase;	/* RNG block rpirng reads itself */
@@ -141,19 +126,8 @@ struct rpisocProfile {
 /* Size mapped for each block found by address. */
 #define	RPISOC_BLOCK_SIZE	0x1000
 
-/*
- * The profile whose SMBIOS product equals `product`, or NULL.
- * NULL `product` gives NULL.
- */
-const struct rpisocProfile *rpisocProfileBySmbios(const char *product);
-
-/*
- * The first profile matched by device tree root compatible string, for
- * which `isCompatible(compat, arg)` answers true, or NULL.
- */
-const struct rpisocProfile *rpisocProfileByFdt(
-		    bool (*isCompatible)(const char *compat, void *arg),
-		    void *arg);
+/* The profile of a board, or NULL when there is none. */
+const struct rpisocProfile *rpisocProfileOf(enum rpiBoard board);
 
 /*
  * The bus address at which the VideoCore sees the `len` bytes at CPU

@@ -97,7 +97,7 @@ softwireLoad(struct softwireSoftc *sc)
 	sc->tqReady = 1;
 	softwireSysctlAttach(sc);
 	printf("softwire: %s, GPIO block at 0x%jx, I2C %s, %d CPUs\n",
-	    sc->profile->name, (uintmax_t)sc->gpioPaddr, sc->pinsText,
+	    rpiBoardName(sc->profile->board), (uintmax_t)sc->gpioPaddr, sc->pinsText,
 	    mp_ncpus);
 	return (0);
 }

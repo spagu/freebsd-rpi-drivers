@@ -270,7 +270,8 @@ rpiclkSysctlAttach(struct rpiclkSoftc *sc)
 	sc->ctxInit = true;
 	list = SYSCTL_CHILDREN(device_get_sysctl_tree(sc->dev));
 	SYSCTL_ADD_STRING(&sc->ctx, list, OID_AUTO, "board", CTLFLAG_RD,
-	    __DECONST(char *, sc->profile->name), 0, "Board profile");
+	    __DECONST(char *,
+	    rpiBoardName(sc->profile->board)), 0, "Board profile");
 	for (i = 0; i < RPICLK_UNITS; i++) {
 		error = rpiclkSysctlAddUnit(sc, list, &sc->units[i]);
 		if (error != 0)
