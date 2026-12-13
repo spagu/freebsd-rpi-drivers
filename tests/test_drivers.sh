@@ -1,0 +1,49 @@
+#!/bin/sh
+# Host test of tools/drivers.sh: which drivers and make targets it picks.
+set -u
+cd "$(dirname "$0")/.." || exit 1
+run="sh tools/drivers.sh"
+failed=0
+passed=0
+
+# check NAME EXPECTED ACTUAL
+check() {
+	if [ "$2" = "$3" ]; then
+		passed=$((passed + 1))
+	else
+		failed=$((failed + 1))
+		printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"
+	fi
+}
+
+check "no name is every driver" "wifi bluetooth audio soc rp1 fan" "$($run list)"
+check "pi5" "wifi bluetooth soc rp1 fan" "$($run list pi5)"
+for board in pi4 pi3 zero2w; do
+	check "$board" "wifi bluetooth audio soc" "$($run list $board)"
+done
+check "pi2" "audio soc" "$($run list pi2)"
+check "no driver twice" "fan wifi bluetooth soc rp1" "$($run list fan pi5)"
+for driver in $($run list); do
+	check "$driver has a Makefile" yes "$([ -f "drivers/$driver/Makefile" ] && echo yes)"
+	for action in build install test clean; do
+		for target in $($run -n $action "$driver" | sed 's/.*make //'); do
+			check "$driver has target $target" yes \
+			    "$(grep -Eq "^([a-z ]* )?$target( [a-z ]*)?:" "drivers/$driver/Makefile" && echo yes)"
+		done
+	done
+done
+check "bluetooth builds the Pi 5 module too" \
+    "module module-pi5 tools" "$($run -n build bluetooth | sed 's/.*make //' | xargs)"
+check "real run calls make in the driver" "==> drivers/fan: make test called test" \
+    "$(MAKE="echo called" $run test fan | xargs)"
+MAKE=false $run test fan soc > /dev/null 2>&1
+check "a failed make stops the run" 1 $?
+$run list pi9 > /dev/null 2>&1
+check "unknown name" 2 $?
+$run fly fan > /dev/null 2>&1
+check "unknown action" 2 $?
+$run > /dev/null 2>&1
+check "no action" 2 $?
+
+echo "test_drivers: $passed passed, $failed failed"
+[ "$failed" -eq 0 ]

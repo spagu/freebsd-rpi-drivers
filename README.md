@@ -16,12 +16,17 @@ Kernel modules for the parts of a Raspberry Pi that stock FreeBSD does not drive
 
 ## Build
 
-Go to the directory of a driver and follow its README, for example:
+On a Raspberry Pi with FreeBSD 15 and the kernel sources in `/usr/src`:
 
 ```sh
-cd drivers/fan
-make install
+make BOARD=pi5             # build the drivers for one board
+make install BOARD=pi5     # build and install them, as root
+make fan                   # build one driver
 ```
+
+`BOARD` is `pi5`, `pi4`, `pi3`, `zero2w` or `pi2`; without it, every driver is built. Modules are not loaded by `make install`: each driver's README says how to load and set it up.
+
+`make test` runs the host tests, also on other systems.
 
 Setup guides and the list of what works on which board: [freebsd.tradik.com/rpi](https://freebsd.tradik.com/rpi/).
 
