@@ -13,7 +13,7 @@ help:
 	@echo "make wifi                build one: $(DRIVERS)"
 	@echo "make BOARD=pi5           build the drivers of one board: pi5 pi4 pi3 zero2w pi2"
 	@echo "make install BOARD=pi5   build and install them (as root)"
-	@echo "make test                host tests of every driver and of tools/"
+	@echo "make test                host tests of every driver, common/ and tools/"
 	@echo "make clean               remove build output"
 
 build:
@@ -30,6 +30,7 @@ test: test-tools
 
 test-tools:
 	@sh tests/test_drivers.sh
+	@cd common/tests && $(MAKE) coverage
 
 clean:
 	@$(RUN) clean $(BOARD)
