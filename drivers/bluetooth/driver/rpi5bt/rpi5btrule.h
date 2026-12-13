@@ -226,7 +226,6 @@ bool		rpi5btMcrAfeOk(uint32_t wrote, uint32_t readBack);
 
 /* Tunable values and guards. */
 enum rpi5btMode	rpi5btModeParse(int value);
-bool		rpi5btRevisionOk(const char *sku);
 enum rpi5btGuard rpi5btGuardCheck(const struct rpi5btFacts *f);
 const char	*rpi5btGuardText(enum rpi5btGuard guard);
 

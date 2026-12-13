@@ -147,27 +147,6 @@ testModes(void)
 	CHECK_EQ(rpi5btModeParse(-1), RPI5BT_MODE_BAD);
 }
 
-static void
-testRevision(void)
-{
-
-	CHECK(rpi5btRevisionOk(BOARD_SKU));
-	CHECK(rpi5btRevisionOk("d04170"));
-	CHECK(rpi5btRevisionOk("C04170"));	/* 4 GB */
-	CHECK(rpi5btRevisionOk("b04171"));
-	CHECK(!rpi5btRevisionOk(NULL));
-	CHECK(!rpi5btRevisionOk(""));
-	CHECK(!rpi5btRevisionOk("c03115"));	/* Pi 4 Model B */
-	CHECK(!rpi5btRevisionOk("902120"));	/* Zero 2 W */
-	CHECK(!rpi5btRevisionOk("504170"));	/* old-style flag clear */
-	CHECK(!rpi5btRevisionOk("d04180"));	/* CM5 */
-	CHECK(!rpi5btRevisionOk("d0417g"));
-	CHECK(!rpi5btRevisionOk("d04 70"));
-	CHECK(!rpi5btRevisionOk("1000000000D04170"));	/* above 32 bits */
-	CHECK(!rpi5btRevisionOk("00000000000D04170"));	/* 17 digits */
-	CHECK(!rpi5btRevisionOk("XXXX"));
-}
-
 /* Facts of the board as read, each guard in turn. */
 static void
 testGuards(void)
@@ -383,7 +362,6 @@ main(void)
 	testAfe();
 	testDivisor();
 	testModes();
-	testRevision();
 	testGuards();
 	testTexts();
 	testPins();

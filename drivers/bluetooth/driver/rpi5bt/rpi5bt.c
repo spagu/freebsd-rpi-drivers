@@ -53,6 +53,7 @@
 #include <machine/bus.h>
 #include <machine/resource.h>
 
+#include "rpi_detect.h"
 #include "rpi5btrule.h"
 #include "rpi5bt_var.h"
 
@@ -121,29 +122,23 @@ rpi5btGuardsHold(const char *part)
 {
 	struct rpi5btFacts f;
 	enum rpi5btGuard guard;
-	char *product, *vendor, *version, *sku;
+	struct rpiSmbios bios;
 
-	product = kern_getenv("smbios.system.product");
-	vendor = kern_getenv("smbios.bios.vendor");
-	version = kern_getenv("smbios.bios.version");
-	sku = kern_getenv("smbios.system.sku");
+	rpiSmbiosGet(&bios);
 	memset(&f, 0, sizeof(f));
-	f.product = product;
-	f.biosVendor = vendor;
-	f.biosVersion = version;
-	f.sku = sku;
+	f.product = bios.product;
+	f.biosVendor = bios.biosVendor;
+	f.biosVersion = bios.biosVersion;
+	f.sku = bios.sku;
 	f.acpiAttached = rpi5btClassAttached("acpi");
 	guard = rpi5btGuardCheck(&f);
 	if (guard != RPI5BT_GUARD_OK)
 		printf("rpi5bt: %s: not used: %s (product \"%s\", firmware "
 		    "\"%s\" \"%s\", SKU \"%s\")\n", part,
-		    rpi5btGuardText(guard), product != NULL ? product : "",
-		    vendor != NULL ? vendor : "",
-		    version != NULL ? version : "", sku != NULL ? sku : "");
-	freeenv(sku);
-	freeenv(version);
-	freeenv(vendor);
-	freeenv(product);
+		    rpi5btGuardText(guard), rpiSmbiosText(bios.product),
+		    rpiSmbiosText(bios.biosVendor),
+		    rpiSmbiosText(bios.biosVersion), rpiSmbiosText(bios.sku));
+	rpiSmbiosFree(&bios);
 	return (guard);
 }
 

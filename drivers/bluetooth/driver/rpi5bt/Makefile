@@ -5,11 +5,14 @@
 
 SYSDIR?=	/usr/src/sys
 
+COMMON=		${.CURDIR}/../../../../common
+.PATH:		${COMMON}
+
 KMOD=		rpi5bt
 SRCS=		rpi5bt.c rpi5bt_uart.c rpi5bt_afe.c rpi5bt_pins.c rpi5btrule.c \
-		rpi5btregs.c
+		rpi5btregs.c rpi_board.c rpi_detect.c
 SRCS+=		acpi_if.h bus_if.h device_if.h ofw_bus_if.h \
 		uart_if.h opt_acpi.h opt_ddb.h opt_platform.h
-CFLAGS+=	-I${.CURDIR}
+CFLAGS+=	-I${.CURDIR} -I${COMMON}
 
 .include <bsd.kmod.mk>

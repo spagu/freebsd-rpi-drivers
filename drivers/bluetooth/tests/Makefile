@@ -62,7 +62,8 @@ TOOLDIR =	$(ROOT)/tools
 B =		build
 
 STD =		-std=gnu11 -D_GNU_SOURCE -Wall -Wextra -Werror
-INC =		-I$(DRIVER) -I$(RPI5) -I$(LIB) -I.
+COMMON =	../../../common
+INC =		-I$(COMMON) -I$(DRIVER) -I$(RPI5) -I$(LIB) -I.
 COVFLAGS =	--coverage
 COVLIB =	-lgcov
 LIBCFLAGS =	$(STD) -O0 -g $(COVFLAGS) $(INC)
@@ -176,6 +177,9 @@ $(B)/btboard.o: $(LIB)/btboard.c $(LIB)/btboard.h $(DRIVER)/auxmu.h
 $(B)/btgpio.o: $(LIB)/btgpio.c $(LIB)/btgpio.h $(LIB)/btboard.h
 	@mkdir -p $(B)
 	$(CC) $(LIBCFLAGS) -c -o $(B)/btgpio.o $(LIB)/btgpio.c
+$(B)/rpi_board.o: $(COMMON)/rpi_board.c $(COMMON)/rpi_board.h
+	@mkdir -p $(B)
+	$(CC) $(LIBCFLAGS) -c -o $(B)/rpi_board.o $(COMMON)/rpi_board.c
 $(B)/rpi5btrule.o: $(RPI5)/rpi5btrule.c $(RPI5)/rpi5btrule.h
 	@mkdir -p $(B)
 	$(CC) $(LIBCFLAGS) -c -o $(B)/rpi5btrule.o $(RPI5)/rpi5btrule.c
@@ -274,6 +278,6 @@ $(B)/stubrun.o: stub/stubrun.c stub/stubrun.h
 $(B)/test_tools: test_tools.c $(HDRS) stub/stubrun.h $(PURE) $(TTY) $(BRING) $(BOARD) $(TOOLS) $(RADIO) $(B)/stubrun.o
 	@mkdir -p $(B)
 	$(CC) $(TESTCFLAGS) -o $(B)/test_tools test_tools.c $(PURE) $(TTY) $(BRING) $(BOARD) $(TOOLS) $(RADIO) $(B)/stubrun.o $(WRAP) $(LDLIBS)
-$(B)/test_rpi5btrule: test_rpi5btrule.c testlib.h $(B)/rpi5btrule.o $(B)/rpi5btregs.o
+$(B)/test_rpi5btrule: test_rpi5btrule.c testlib.h $(B)/rpi5btrule.o $(B)/rpi5btregs.o $(B)/rpi_board.o
 	@mkdir -p $(B)
-	$(CC) $(TESTCFLAGS) -o $(B)/test_rpi5btrule test_rpi5btrule.c $(B)/rpi5btrule.o $(B)/rpi5btregs.o $(LDLIBS)
+	$(CC) $(TESTCFLAGS) -o $(B)/test_rpi5btrule test_rpi5btrule.c $(B)/rpi5btrule.o $(B)/rpi5btregs.o $(B)/rpi_board.o $(LDLIBS)

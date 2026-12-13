@@ -36,24 +36,8 @@
 #include <string.h>
 #endif
 
+#include "rpi_board.h"
 #include "rpi5btrule.h"
-
-#define	REV_NEW_STYLE	(1u << 23)	/* revision code: new style */
-#define	REV_TYPE(code)	(((code) >> 4) & 0xffu)
-#define	REV_TYPE_PI5	0x17u		/* Raspberry Pi 5 Model B */
-#define	SKU_MAX_DIGITS	16		/* the firmware writes 16 */
-#define	RPI5BT_PRODUCT	"Raspberry Pi 5 Model B"
-
-/*
- * The boot firmware releases whose tables were read on the board
- * (docs/pi5.md, section 6).  A new release needs a new read first.
- */
-static const struct {
-	const char	*vendor;
-	const char	*version;
-} rpi5btFirmware[] = {
-	{ "worproject", "v0.3" },
-};
 
 static const char *const rpi5btGuardTexts[RPI5BT_GUARD_NUM] = {
 	[RPI5BT_GUARD_OK] = "all guards hold",
@@ -66,14 +50,6 @@ static const char *const rpi5btGuardTexts[RPI5BT_GUARD_NUM] = {
 	[RPI5BT_GUARD_RESERVE] = "the register range is not free",
 	[RPI5BT_GUARD_INTR] = "the interrupt could not be mapped",
 };
-
-/* A reported string a (may be absent) equals the expected b. */
-static bool
-rpi5btStrEq(const char *a, const char *b)
-{
-
-	return (a != NULL && strcmp(a, b) == 0);
-}
 
 /* 0, 1 and 2 are the modes; anything else is off and gets logged. */
 enum rpi5btMode
@@ -111,36 +87,6 @@ rpi5btPullParse(int value)
 }
 
 /*
- * The SMBIOS SKU, which the firmware writes as the board revision code
- * in up to 16 hex digits: a 32-bit new-style code of type Pi 5 Model B.
- */
-bool
-rpi5btRevisionOk(const char *sku)
-{
-	uint64_t code = 0;
-	size_t i;
-	char c;
-
-	if (sku == NULL || sku[0] == '\0')
-		return (false);
-	for (i = 0; sku[i] != '\0'; i++) {
-		if (i == SKU_MAX_DIGITS)
-			return (false);
-		c = sku[i];
-		if (c >= '0' && c <= '9')
-			code = code * 16 + (uint64_t)(c - '0');
-		else if (c >= 'a' && c <= 'f')
-			code = code * 16 + (uint64_t)(c - 'a' + 10);
-		else if (c >= 'A' && c <= 'F')
-			code = code * 16 + (uint64_t)(c - 'A' + 10);
-		else
-			return (false);
-	}
-	return (code <= 0xffffffffu && (code & REV_NEW_STYLE) != 0 &&
-	    REV_TYPE(code) == REV_TYPE_PI5);
-}
-
-/*
  * The guards that need no hardware, in order; the first that fails is
  * returned.  The child, the reservation and the interrupt
  * are checked by the kernel side afterwards.
@@ -148,18 +94,12 @@ rpi5btRevisionOk(const char *sku)
 enum rpi5btGuard
 rpi5btGuardCheck(const struct rpi5btFacts *f)
 {
-	size_t i, n;
 
-	if (!rpi5btStrEq(f->product, RPI5BT_PRODUCT))
+	if (rpiBoardByProduct(f->product) != RPI_BOARD_PI5)
 		return (RPI5BT_GUARD_PRODUCT);
-	n = sizeof(rpi5btFirmware) / sizeof(rpi5btFirmware[0]);
-	for (i = 0; i < n; i++)
-		if (rpi5btStrEq(f->biosVendor, rpi5btFirmware[i].vendor) &&
-		    rpi5btStrEq(f->biosVersion, rpi5btFirmware[i].version))
-			break;
-	if (i == n)
+	if (!rpiPi5FirmwareKnown(f->biosVendor, f->biosVersion))
 		return (RPI5BT_GUARD_FIRMWARE);
-	if (!rpi5btRevisionOk(f->sku))
+	if (!rpiPi5RevisionOk(f->sku))
 		return (RPI5BT_GUARD_REVISION);
 	if (!f->acpiAttached)
 		return (RPI5BT_GUARD_ACPI);
