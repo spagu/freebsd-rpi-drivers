@@ -1,0 +1,213 @@
+.\" Manual page for the bcm2835_pwmaudio module built by this repository.
+.Dd December 13, 2026
+.Dt BCM2835_PWMAUDIO 4
+.Os
+.Sh NAME
+.Nm bcm2835_pwmaudio
+.Nd audio output on the Raspberry Pi 2 and 3 Model B jack through the PWM block
+.Sh SYNOPSIS
+Load the module by hand:
+.Bd -literal -offset indent
+kldload bcm2835_pwmaudio
+.Ed
+.Pp
+or at boot time with
+.Xr loader.conf 5 :
+.Bd -literal -offset indent
+bcm2835_pwmaudio_load="YES"
+.Ed
+.Pp
+The module depends on
+.Xr sound 4 ,
+which GENERIC contains, and on the clock manager, which the arm64 GENERIC
+kernel contains and the armv7 GENERIC kernel loads as
+.Pa bcm283x_clkman.ko
+together with this module.
+.Sh DESCRIPTION
+The
+.Nm
+driver provides one
+.Xr pcm 4
+playback device on the 3.5 mm jack without the VideoCore firmware.
+Both channels of the PWM block run in PWM mode and take their words from
+its FIFO, which a DMA channel fills from a ring of four periods of 512
+frames, paced by the PWM data request.
+A callout reads which period the DMA is on and refills the finished ones
+from the pcm buffer; the DMA channel raises no interrupt.
+A stream starts with a 5 ms ramp from the idle output up to the middle
+level and ends with one back down, so the outputs do not jump.
+.Pp
+The device plays only.
+It accepts signed 16 bit little endian stereo at 8000 to 48000 Hz; other
+formats are converted by
+.Xr sound 4 .
+The PWM clock is 100 MHz and the range (clock cycles per sample) is the
+clock divided by the rate, rounded: 2083 at 48000 Hz, about 11 bits.
+The real rate is reported in
+.Va dev.pcm.N.rate
+and is within 0.02% of the asked one.
+The mixer has one control,
+.Dq vol ,
+for each side; the driver scales the samples by its level (linear, 0 mutes,
+100 plays them unchanged) as it fills the DMA periods, so a change is heard
+within 32 ms at 48000 Hz.
+Each load starts at the
+.Xr sound 4
+default of 75.
+The level is applied before the PWM range, so lower levels use fewer of
+its steps.
+.Pp
+The driver attaches to the device tree node of the PWM block whatever its
+status; the board's firmware leaves it
+.Dq disabled .
+It does not attach, and a stream does not start, while a PWM channel is
+enabled by someone else.
+At detach it puts the PWM clock and the PWM registers back as attach found
+them, so that
+.Xr bcm2835_audio 4
+plays to the jack after the module is unloaded.
+It does not change pin functions: the jack is driven by PWM0 on GPIO 40
+(left) and PWM1 on GPIO 41 on the Pi 3 Model B or GPIO 45 on the Pi 2
+Model B (right), in ALT0, which is how the firmware leaves them at boot.
+.Sh HARDWARE
+The driver matches the compatible string
+.Li brcm,bcm2835-pwm
+on a board whose root node is compatible with
+.Li raspberrypi,2-model-b
+or
+.Li raspberrypi,3-model-b .
+It has been run on the Raspberry Pi 2 Model B Rev 1.1 (armv7) and the
+Raspberry Pi 3 Model B Rev 1.2 (arm64).
+Other boards are not supported.
+.Sh SYSCTL VARIABLES
+All read only; the examples use unit 0.
+.Bl -tag -width ".Va dev.pcm.0.dma_channel"
+.It Va dev.pcm.0.clock
+PWM clock in Hz as set through the clock manager.
+.It Va dev.pcm.0.range
+PWM range of the current rate.
+.It Va dev.pcm.0.rate
+Sample rate the range gives, in Hz.
+.It Va dev.pcm.0.dma_channel
+DMA channel allocated from the DMA controller driver.
+.It Va dev.pcm.0.callbacks
+Callout passes that refilled at least one period.
+.It Va dev.pcm.0.submitted
+Periods written into the DMA ring.
+.It Va dev.pcm.0.retrieved
+Periods the DMA finished.
+.It Va dev.pcm.0.underruns
+Callout passes that found only the playing period left ahead of the DMA.
+.It Va dev.pcm.0.gaps
+Callout passes that found a gap flag (GAPO1 or GAPO2) of the PWM status
+register set; the flags are cleared each time.
+.It Va dev.pcm.0.gaps_first
+Of those, the passes that were the first of a stream.
+.It Va dev.pcm.0.gaps_stop
+Stream stops that found a gap flag set.
+.It Va dev.pcm.0.bad_cb
+Callout passes that found the DMA channel on no control block of the ring.
+.It Va dev.pcm.0.dma_errors
+Callout passes that found the error bit of the DMA channel set.
+.It Va dev.pcm.0.cm_ctl , Va dev.pcm.0.cm_div
+The clock manager registers of the PWM clock, CM_PWMCTL and CM_PWMDIV.
+.It Va dev.pcm.0.pwm_ctl , Va dev.pcm.0.pwm_sta
+The PWM control and status registers.
+.It Va dev.pcm.0.dma_cs , Va dev.pcm.0.dma_conblk , Va dev.pcm.0.dma_debug
+The control and status, control block address and debug registers of the
+DMA channel.
+.El
+.Sh FILES
+.Bl -tag -width ".Pa /boot/modules/bcm2835_pwmaudio.ko" -compact
+.It Pa /dev/dsp
+the OSS device of the first pcm unit
+.It Pa /dev/sndstat
+lists the device as
+.Dq BCM2835 PWM audio
+.It Pa /boot/modules/bcm2835_pwmaudio.ko
+the module, as installed by
+.Ic make install
+.El
+.Sh EXAMPLES
+Load the module, play a tone, and read the counters:
+.Bd -literal -offset indent
+kldload ./driver/bcm2835_pwmaudio/bcm2835_pwmaudio.ko
+sh tools/play-test.sh -u 0 -d /dev/dsp0 -s 3
+sysctl dev.pcm.0.retrieved dev.pcm.0.underruns dev.pcm.0.gaps
+.Ed
+.Pp
+Set both sides to half the swing:
+.Bd -literal -offset indent
+mixer -f /dev/mixer0 vol=0.5
+.Ed
+.Sh DIAGNOSTICS
+At attach the driver prints the clock manager and PWM registers it found
+.Pq Dq at attach: CM_PWMCTL ... ,
+the DMA channel and its register address, and the clock, range and rate.
+At detach it prints the clock manager registers it put back
+.Pq Dq at detach: CM_PWMCTL ... .
+.Bl -diag
+.It "bcm2835_pwmaudio: board %s is not one whose jack pins are known, not attaching to node %s"
+The board has the PWM block but is not one of those under
+.Sx HARDWARE .
+The line is printed once per load of the module.
+.It "PWM block in use, not attaching"
+A PWM channel was enabled at load time, for example by the firmware.
+The firmware enables both channels when
+.Xr bcm2835_audio 4
+plays to the jack, and keeps them enabled after that module is unloaded;
+loading
+.Xr bcm2835_audio 4
+alone does not enable them.
+Only a restart frees the block again.
+The armv7 GENERIC kernel contains
+.Xr bcm2835_audio 4 ,
+so on the Pi 2 the block is free only after a start without it; for the
+next boot only:
+.Bd -literal -offset indent
+nextboot -e hint.pcm.0.disabled=1
+.Ed
+.Pp
+The PWM device is then
+.Li pcm1 .
+.It "no DMA channel (%d)"
+The DMA controller driver had no free channel.
+.It "no mixer, volume stays at full scale"
+.Xr sound 4
+could not add the mixer; the device plays, with samples unscaled.
+.El
+.Sh SEE ALSO
+.Xr bcm2835_audio 4 ,
+.Xr pcm 4 ,
+.Xr sound 4 ,
+.Xr loader.conf 5 ,
+.Xr kldload 8 ,
+.Xr mixer 8
+.Sh HISTORY
+The driver is written for this repository; it uses the clock manager, DMA
+controller and bus address functions of the
+.Fx
+kernel.
+.Sh BUGS
+In some boots
+.Va dev.pcm.N.gaps
+grows in every callout pass of every stream, a few hundred times a second,
+with both gap flags set; in other boots it stays at 0 or grows by a few per
+stream.
+The state holds across reloads of the module and changes only with a
+restart.
+While it holds, the rate measured over 16 s stays within 0.06% of
+.Va dev.pcm.N.rate ,
+so whole samples are not dropped; whether it can be heard is not known.
+Channel 1 alone shows no gaps; the DMA request and panic thresholds, the
+DMA priority, the wait for write responses and waiting for the FIFO to
+fill before the channels start do not change it.
+What decides the state is not known.
+Whether the start and stop ramps are silent has not been checked by
+listening.
+Which output is left is taken from the order of the FIFO words and has not
+been checked by listening.
+Loading
+.Xr bcm2835_audio 4
+and playing to the jack at the same time is not supported; what the
+firmware does with the PWM block then has not been examined.

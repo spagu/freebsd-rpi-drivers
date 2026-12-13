@@ -1,0 +1,434 @@
+.\" Manual page for the vchiq module built by this repository.
+.Dd December 11, 2026
+.Dt VCHIQ 4
+.Os
+.Sh NAME
+.Nm vchiq
+.Nd VCHIQ transport to the VideoCore firmware on Raspberry Pi boards
+.Sh SYNOPSIS
+To load the driver as a module at boot time, place the following line in
+.Xr loader.conf 5 :
+.Bd -literal -offset indent
+vchiq_load="YES"
+.Ed
+.Pp
+or load it once the local file systems are mounted, with
+.Xr rc.conf 5 :
+.Bd -literal -offset indent
+kld_list="${kld_list} vchiq"
+.Ed
+.Pp
+The driver is not part of
+.Dv GENERIC
+and has no kernel configuration line on arm64.
+.Sh DESCRIPTION
+The
+.Nm
+driver is the transport between the kernel and the VideoCore firmware.
+It shares memory with the firmware, which is told its address over the
+mailbox, and exchanges messages through it.
+Drivers for services of the firmware, such as
+.Xr bcm2835_audio 4 ,
+attach to the
+.Nm
+device.
+.Pp
+The driver attaches to
+.Xr simplebus 4
+and is matched on the following compatible strings of the device tree:
+.Pp
+.Bl -tag -width ".Li broadcom,bcm2835-vchiq" -compact -offset indent
+.It Li broadcom,bcm2835-vchiq
+.It Li brcm,bcm2835-vchiq
+.It Li brcm,bcm2836-vchiq
+.It Li brcm,bcm2711-vchiq
+.El
+.Pp
+The node is a mailbox node of the SoC.
+The driver reads its memory resource and its interrupt, starts the
+transport, and creates the device node
+.Pa /dev/vchiq .
+The device node is owned by root, group wheel, mode 0600.
+.Pp
+The driver has the following sysctl variables; all but
+.Va hw.vchiq.firmware_memory
+are also loader tunables:
+.Bl -tag -width indent
+.It Va hw.vchiq.bulk_debug
+Default 0.
+When set to 1, every bulk transfer prints, before its message is queued,
+the physical and bus address of its pagelist, its length, type and offset,
+the message payload, and each page entry with the address it decodes to and
+how many of its pages busdma replaced by a bounce page.
+When the bulk ends, before its pages are released, it prints a line
+.Dq vchiq bulk: done
+with the direction, the pagelist bus address, the length, the count the
+firmware returned, and where that count came from:
+.Dq BULK_RX_DONE
+for a receive,
+.Dq BULK_TX_DONE
+for a transmit, or
+.Dq aborted, no done message
+when the count is -1.
+When set to 2 (test only), a receive also prints, before busdma syncs its
+pages: the pagelist as it is then, the first 16 bytes of the first data page
+as RAM holds them, the same bytes again 200 ms later (a busy wait), and every
+place in RAM that holds the first 16 bytes of the last transmit (any byte
+below 1 GiB, the receive's page offset above), each named as the receive
+page, the transmit page or the transmit user page when it is one of them.
+The scan reads the whole RAM and takes seconds per receive.
+A receive with partial cache lines also has its fragment buffer filled with
+the byte 0xa5 when it is queued, and prints for the head and the tail line
+how many bytes are no longer 0xa5 and all 64 bytes of the line: the bytes
+the firmware wrote for the partial lines.
+With
+.Va hw.vchiq.bulk_floor
+set, the data block of a bulk is then taken as it is, not zeroed.
+A transmit prints the first 64 bytes the block holds at the place of the
+data before the data are copied in, in a line
+.Dq tx floor block phys ... held before the copy ,
+and the receive that follows, when it has the same length, prints after
+each fragment line with changed bytes how many of those bytes equal the old
+contents of the block and how many the data copied into it.
+When set to 3 (test only), the driver does all that 2 does, and every
+transmit names the probe block described under
+.Va hw.vchiq.bulk_probe_floor
+in its page entries in place of its data, which are not sent.
+Setting the sysctl to 3 takes the block in the write, with up to 10
+non-sleeping tries; when none succeeds the write fails with
+.Er ENOMEM ,
+which
+.Xr sysctl 8
+reports as
+.Dq type is unknown to this program ,
+and the console says so.
+The value then stays what it was before the write.
+With the loader tunable at 3 no block is taken at boot: each transmit
+tries once to take it and is refused with
+.Er EIO
+while none is free.
+The driver fills the block so
+that every 32-bit word holds its own physical address, and prints
+.Dq probe block phys A..B (N pages), every word holds its own physical address .
+The block stays until
+.Va hw.vchiq.bulk_debug
+is set to another value and no transmit still uses it; the driver then
+prints
+.Dq probe block phys A freed .
+The receive that follows a probe transmit prints, after its fragment lines,
+one line that decodes the echo:
+.Dq probe entry E means phys M -> firmware read R, block page P offset O, D bytes from what the entry means (W of N words agree, K of L bytes equal the fill the entry means) ,
+or
+.Dq ... -> firmware read R, not in the filled range A..B (...)
+when the address lies outside the block, or
+.Dq ... -> no address: L bytes known, N whole words, at most W agree, first word X (...)
+when no two words of the echo give the same address.
+The same receive then searches RAM for the echo: every page of the
+kernel's dump ranges that the direct map holds, at any physical address,
+is compared at the page offset of the transfer, and the part of an echo
+that crosses into a second page at offset 0.
+Each page that holds the bytes prints
+.Dq probe entry E page I -> phys A, D bytes from what the entry means ,
+with
+.Dq (probe block)
+when it lies in the block, at most 16 lines for one page of the echo, and
+the search ends with
+.Dq probe scan entry E page I: H matches of K known bytes at page offset O in N pages of RAM up to T (U more not in the direct map) .
+A part with fewer than 8 known bytes, or whose bytes all hold one value, is
+not searched for:
+.Dq probe scan entry E page I skipped: K bytes known, too few
+or
+.Dq ... all of one value .
+A match can also be a page that holds a copy of the echo, such as the
+buffer of an earlier receive; the address that returns in every run is the
+one the firmware read.
+E is the first page entry as sent, M the physical address of the first
+byte it names, R the address the echo says the firmware read the first
+byte from: every 4 echo bytes that form a whole word of the fill give it as
+that word less their index.
+The line reads only the fragment buffer, so it needs a receive with partial
+cache lines and the length of the transmit; any other receive prints
+.Dq ... -> not decoded
+with the reason.
+A receive of more than 128 bytes first prints
+.Dq probe receive of L bytes: head H bytes at byte 0, tail T bytes at byte S, decoded apart
+and then the decode line and the search for its head line and for its tail
+line, each on its own; M of the tail is the address the entries mean for
+byte S, so the tail tells which page the firmware read for the end of a
+transfer of several pages.
+The receive itself takes the path of 2.
+The lines start with
+.Dq vchiq bulk:
+and go to the console and
+.Xr dmesg 8 .
+.It Va hw.vchiq.bulk_alias
+Test only.
+Default \-1: a page entry built from the bus address (the Pi 3 and the
+Zero 2 W) keeps the 0xC0000000 window the driver computes, and an entry
+built from the page number (the Pi 4) has no bits above that number.
+A value from 0 to 3 puts it into the top two bits of every bulk data entry
+instead.
+On the Pi 4 a value other than 0 makes the firmware return old contents of
+pages it has read before.
+It is read for every bulk, so it can be changed between bulks.
+.It Va hw.vchiq.bulk_form
+Test only.
+Default \-1, which keeps the form of the page entries of a bulk that the
+driver takes from its device tree node: with the compatible string
+.Dq brcm,bcm2711-vchiq
+(Pi 4) an entry is the page number shifted left by 8 and the number of
+pages that follow in the low 8 bits; with any other string it is the bus
+address with that number in the low 12 bits.
+0 selects the second form and 1 the first for every bulk.
+With the form a board's firmware does not read, the firmware reads and
+writes other memory than the pages of the transfer.
+It is read for every bulk.
+.It Va hw.vchiq.bulk_lowaddr
+Test only; read-only, read from the loader environment when the module is
+loaded.
+Default 0x3fffffff, the end of the first GiB, which is all the VideoCore
+sees.
+It is the highest physical address of the pages busdma may hand to the
+VideoCore as such for bulk data; a user page above it is copied through a
+bounce page below it.
+A lower value keeps the bounce pages lower, which tells the address of a
+bounce page from the offset of the data in a test.
+A value above the default or below 0x1000000 (16 MiB) is replaced by the
+default and the driver prints a line saying so; the sysctl shows the value in
+use.
+When it differs from the default the driver prints
+.Dq vchiq: bulk data lowaddr
+once at attach.
+It changes the bulk data only, not the pagelists or the slots.
+.It Va hw.vchiq.bulk_floor
+Test only.
+Default 0, which keeps the normal path.
+Any other value is a physical address: the driver then takes, for every
+bulk, one contiguous block of pages at or above it and below
+.Va hw.vchiq.bulk_lowaddr ,
+copies the data of the bulk into the block, gives the firmware the pages of
+the block in place of the user pages or bounce pages, and copies a receive
+back when it ends.
+The pagelist is taken from the same range.
+The page offset of the data, the pagelist type and the fragments are those
+of the normal path.
+It keeps every page the firmware gets for a bulk away from the lowest
+memory, where busdma takes bounce pages and pagelists from; the slots are
+not moved.
+It is read for every bulk, so it can be changed between bulks.
+A value below 0x1000000 (16 MiB), or not below
+.Va hw.vchiq.bulk_lowaddr ,
+is replaced by 0 and the driver prints a line saying so.
+A bulk fails with
+.Er EIO
+when the range has no free block of its size, and the driver prints
+.Dq no bulk data memory above hw.vchiq.bulk_floor .
+The driver does not wait for memory: it makes one reclaim pass and gives up.
+With
+.Va hw.vchiq.bulk_debug
+set, each other bulk prints a line with the physical address of the block,
+and the
+.Dq bounced
+count of its page entries counts the pages of the block.
+.It Va hw.vchiq.bulk_floor_uncached
+Test only.
+Default 0.
+When not 0, the data block of
+.Va hw.vchiq.bulk_floor
+is mapped uncached, as its pagelist always is, so the driver reads and
+writes the block in RAM and not in the data cache.
+It is read for every bulk and has no effect while
+.Va hw.vchiq.bulk_floor
+is 0.
+The line a bulk prints for its block says
+.Dq mapped cached
+or
+.Dq mapped uncached .
+.It Va hw.vchiq.bulk_floor_watch
+Test only.
+Default 0, off.
+A number of seconds, at most 60: the block of a receive on the
+.Va hw.vchiq.bulk_floor
+path is then kept after the receive ends and read from RAM, its cache
+lines invalidated, every 100 ms for that long, to see whether the firmware
+writes it after the done message.
+One block is watched at a time; a receive that ends while a watch runs
+frees its block as usual.
+The watch prints
+.Dq floor watch phys P length L: read every 100 ms for N reads, at the done K of M bytes equal the transmit data ,
+a line
+.Dq floor watch phys P at T ms: D of L bytes differ from the done, first at byte B, K of M equal the transmit data:
+with the bytes from B whenever the number of differing bytes changes, and
+.Dq floor watch phys P ended: S of N reads equal what RAM held at the done .
+The transmit data are the first 64 bytes of the last transmit on the same
+path, kept only under
+.Va hw.vchiq.bulk_debug
+2 or 3; otherwise M is 0.
+It is read when a receive ends.
+.It Va hw.vchiq.bulk_probe_floor
+Test only.
+Default 0x4000000 (64 MiB).
+The lowest physical address of the probe block of
+.Va hw.vchiq.bulk_debug
+3: one contiguous block of pages at or above it and below
+.Va hw.vchiq.bulk_lowaddr ,
+mapped uncached.
+It is read when the block is taken, so a new value takes effect after
+.Va hw.vchiq.bulk_debug
+has left 3 and come back.
+A block that does not lie between 0x1000000 (16 MiB) and
+.Va hw.vchiq.bulk_lowaddr
+refuses the transmit with
+.Er EIO
+and the line
+.Dq probe block floor F size S does not fit ... ,
+and a range with no free block of the size refuses it with the line
+.Dq no probe block of S bytes between F and L .
+The driver does not wait for memory: it makes one reclaim pass and tries
+again at the next transmit.
+.It Va hw.vchiq.bulk_probe_size
+Test only.
+Default 0x4000000 (64 MiB), from 0x100000 (1 MiB) to 0x10000000
+(256 MiB), rounded up to a page.
+The size of the probe block; read with
+.Va hw.vchiq.bulk_probe_floor .
+.It Va hw.vchiq.bulk_probe_page
+Test only.
+Default 0.
+The index in the probe block of the page the first page entry of a probe
+transmit names; the other pages of the transfer follow it in the block.
+It is read for every transmit.
+.It Va hw.vchiq.bulk_probe_count
+Test only.
+Default \-1, which writes in the low 12 bits of the first page entry the
+number of pages of the transfer that follow it, as the normal path does.
+A value from 0 to 4095 is written there as it is; the entry then names that
+many more pages, and the pages of the transfer it does not cover follow in
+entries of the normal form.
+It is read for every transmit.
+A transmit whose entries would name a page outside the probe block is
+refused with
+.Er EIO
+and the line
+.Dq probe page P count C form F for N pages does not fit the B pages of the block ;
+a value outside \-1 to 4095 (to 255 with form 1) with
+.Er EIO
+and
+.Dq probe count C is outside -1 to R for form F, transmit refused .
+The top two bits of the entries come from
+.Va hw.vchiq.bulk_alias .
+.It Va hw.vchiq.bulk_probe_form
+Test only.
+Default 0, which builds the page entries of a probe transmit as the normal
+path does: the bus address of the page with the count in its low 12 bits.
+With 1 an entry is the page number of the low 30 bits of the address
+shifted left by 8 and the count in the low 8 bits, with the top two bits of
+.Va hw.vchiq.bulk_alias
+when that is set;
+.Va hw.vchiq.bulk_probe_count
+then goes from \-1 to 255 and one entry names at most 256 pages.
+It is read for every transmit.
+Any other value refuses the transmit with
+.Er EIO
+and the line
+.Dq probe form F is neither 0 nor 1, transmit refused .
+.It Va hw.vchiq.firmware_memory
+Read-only.
+The memory split the firmware reports, asked through the mailbox property
+channel on every read:
+.Dq "arm base B size S, vc base B size S" ,
+the physical range of the ARM and the range of the VideoCore.
+The read fails with the error of the mailbox call when the firmware does
+not answer.
+.El
+.Ss Unloading
+.Nm
+cannot be unloaded.
+The firmware keeps using the shared memory and has no message to give it
+back, and the kernel threads of the driver cannot be stopped.
+Detaching returns
+.Er EBUSY ,
+so
+.Xr kldunload 8 ,
+.Ic kldunload -f
+and
+.Ic devctl detach
+all fail, the console shows
+.Dq vchiq0: cannot detach: the firmware keeps using the shared memory ,
+and the driver stays loaded and keeps working.
+Removing it takes a reboot.
+.Sh LOADER TUNABLES
+.Va hw.vchiq.bulk_debug ,
+.Va hw.vchiq.bulk_alias ,
+.Va hw.vchiq.bulk_form ,
+.Va hw.vchiq.bulk_lowaddr ,
+.Va hw.vchiq.bulk_floor ,
+.Va hw.vchiq.bulk_floor_uncached ,
+.Va hw.vchiq.bulk_floor_watch ,
+.Va hw.vchiq.bulk_probe_floor ,
+.Va hw.vchiq.bulk_probe_size ,
+.Va hw.vchiq.bulk_probe_page ,
+.Va hw.vchiq.bulk_probe_count
+and
+.Va hw.vchiq.bulk_probe_form
+(see above).
+.Sh FILES
+.Bl -tag -width ".Pa /boot/modules/vchiq.ko" -compact
+.It Pa /dev/vchiq
+character device of the transport
+.It Pa /boot/modules/vchiq.ko
+the module, as installed by
+.Ic make install
+.El
+.Sh EXAMPLES
+Load the transport and the audio driver once, then look at the result:
+.Bd -literal -offset indent
+kldload bcm2835_audio
+kldstat -n vchiq
+dmesg | grep vchiq
+.Ed
+.Pp
+The module
+.Pa bcm2835_audio
+depends on
+.Nm ,
+and
+.Xr kldload 8
+loads it first.
+.Sh DIAGNOSTICS
+.Bl -diag
+.It vchiq0: cannot detach: the firmware keeps using the shared memory
+An unload or a detach was refused, as described above.
+.It vchiq: local ver 8 (min 3), remote ver 8.
+The version of the protocol of the driver and of the firmware, printed
+at attach.
+.El
+.Sh SEE ALSO
+.Xr bcm2835_audio 4 ,
+.Xr simplebus 4 ,
+.Xr loader.conf 5 ,
+.Xr rc.conf 5 ,
+.Xr kldload 8 ,
+.Xr kldstat 8 ,
+.Xr kldunload 8
+.Sh HISTORY
+The code is the VCHIQ transport in
+.Pa sys/contrib/vchiq
+of the
+.Fx
+source tree.
+This module builds it from that tree, with the patches of this repository
+applied, so that it loads on a kernel that does not contain it.
+.Sh BUGS
+The Raspberry Pi 5 is not supported.
+The module does not exist in the base system, so the loader and
+.Xr kldxref 8
+find it only after
+.Ic make install
+has put it in
+.Pa /boot/modules .
+Bulk transfers are not used by
+.Xr bcm2835_audio 4 .
+On the Pi 4 the full test profile with
+.Va hw.vchiq.bulk_floor
+set ended in a reset of the board once; the cause is not known.

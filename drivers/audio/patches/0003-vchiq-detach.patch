@@ -1,0 +1,593 @@
+--- a/sys/arm/broadcom/bcm2835/bcm2835_audio.c
++++ b/sys/arm/broadcom/bcm2835/bcm2835_audio.c
+@@ -141,8 +141,35 @@
+ 
+ 	/* Worker thread state */
+ 	int worker_state;
++
++	/*
++	 * What delayed_init has completed, so that detach undoes exactly
++	 * that.  initDone is protected by lock; the others are written by
++	 * delayed_init, which detach waits for, and by detach.
++	 */
++	int initDone;		/* delayed_init has returned */
++	int vchiInitialised;	/* vchi_instance came from vchi_initialise */
++	int pcmRegistered;	/* pcm_register succeeded */
++	int sysctlInitialised;	/* sysctlCtx holds the sysctl nodes */
++	struct sysctl_ctx_list sysctlCtx;
+ };
+ 
++/*
++ * The softc of the one driver instance.  Detach cannot use
++ * pcm_getdevinfo(): it is NULL until delayed_init has called pcm_init, and
++ * detach must also work when delayed_init stopped earlier or did not run.
++ * bcm2835_audio_identify() adds a single pcm child, so one pointer is enough.
++ */
++static struct bcm2835_audio_info *bcm2835_audio_sc;
++
++/*
++ * Detach retries a close or disconnect that a signal interrupted every
++ * BCM2835_AUDIO_RETRY_TICKS for at most BCM2835_AUDIO_RETRY_MAX times
++ * (about 5 s), then fails with EBUSY.
++ */
++#define	BCM2835_AUDIO_RETRY_MAX		500
++#define	BCM2835_AUDIO_RETRY_TICKS	(hz / 100 > 0 ? hz / 100 : 1)
++
+ #define BCM2835_AUDIO_LOCK(sc)		mtx_lock(&(sc)->lock)
+ #define BCM2835_AUDIO_LOCKED(sc)	mtx_assert(&(sc)->lock, MA_OWNED)
+ #define BCM2835_AUDIO_UNLOCK(sc)	mtx_unlock(&(sc)->lock)
+@@ -198,21 +225,22 @@
+ 	BCM2835_AUDIO_UNLOCK(sc);
+ }
+ 
+-static void
+-bcm2835_audio_callback(void *param, const VCHI_CALLBACK_REASON_T reason, void *msg_handle)
++/*
++ * Takes one message from the service queue and handles it.  Returns 0 when
++ * a message was taken, non-zero when the queue is empty.
++ */
++static int
++bcm2835_audio_dequeue(struct bcm2835_audio_info *sc,
++    VCHI_SERVICE_HANDLE_T handle)
+ {
+-	struct bcm2835_audio_info *sc = (struct bcm2835_audio_info *)param;
+ 	int32_t status;
+ 	uint32_t msg_len;
+ 	VC_AUDIO_MSG_T m;
+ 
+-	if (reason != VCHI_CALLBACK_MSG_AVAILABLE)
+-		return;
+-
+-	status = vchi_msg_dequeue(sc->vchi_handle,
++	status = vchi_msg_dequeue(handle,
+ 	    &m, sizeof m, &msg_len, VCHI_FLAGS_NONE);
+ 	if (status != 0)
+-		return;
++		return (status);
+ 	if (m.type == VC_AUDIO_MSG_TYPE_RESULT) {
+ 		if (m.u.result.success) {
+ 			device_printf(sc->dev,
+@@ -230,7 +258,7 @@
+ 		if (m.u.complete.cookie != BCM2835_AUDIO_WRITE_COOKIE) {
+ 			device_printf(sc->dev, "invalid cookie in COMPLETE: %#x\n",
+ 			    m.u.complete.cookie);
+-			return;
++			return (0);
+ 		}
+ 
+ 		int count = m.u.complete.count & 0xffff;
+@@ -267,20 +295,47 @@
+ 		BCM2835_AUDIO_UNLOCK(sc);
+ 	} else
+ 		printf("%s: unknown m.type: %d\n", __func__, m.type);
++
++	return (0);
++}
++
++static void
++bcm2835_audio_callback(void *param, const VCHI_CALLBACK_REASON_T reason, void *msg_handle)
++{
++	struct bcm2835_audio_info *sc = (struct bcm2835_audio_info *)param;
++	VCHI_SERVICE_HANDLE_T handle;
++
++	if (reason != VCHI_CALLBACK_MSG_AVAILABLE)
++		return;
++
++	/*
++	 * The handle is published with a release store once the service is
++	 * open (delayed_init) and read once here.  A callback that runs
++	 * earlier leaves its message queued; delayed_init drains the queue
++	 * after publishing the handle.
++	 */
++	handle = (VCHI_SERVICE_HANDLE_T)atomic_load_acq_ptr(
++	    (volatile uintptr_t *)&sc->vchi_handle);
++	if (handle == VCHIQ_SERVICE_HANDLE_INVALID)
++		return;
++	(void)bcm2835_audio_dequeue(sc, handle);
+ }
+ 
+ /* VCHIQ stuff */
+ static void
+ bcm2835_audio_init(struct bcm2835_audio_info *sc)
+ {
++	VCHI_SERVICE_HANDLE_T handle = VCHIQ_SERVICE_HANDLE_INVALID;
+ 	int status;
+ 
+ 	/* Initialize and create a VCHI connection */
+ 	status = vchi_initialise(&sc->vchi_instance);
+ 	if (status != 0) {
++		/* vchi_instance is not set; there is nothing to disconnect. */
+ 		printf("vchi_initialise failed: %d\n", status);
+ 		return;
+ 	}
++	sc->vchiInitialised = 1;
+ 
+ 	status = vchi_connect(NULL, 0, sc->vchi_instance);
+ 	if (status != 0) {
+@@ -301,27 +356,82 @@
+ 	    0   /* want crc check on bulk transfers */
+ 	};
+ 
+-	status = vchi_service_open(sc->vchi_instance, &params,
+-	    &sc->vchi_handle);
+-
++	/*
++	 * Open into a local: the shim stores the handle before the open has
++	 * finished, and callbacks of the open may already run.  The handle
++	 * is published once, after a successful open, and then every message
++	 * that arrived before is taken from the queue.
++	 */
++	status = vchi_service_open(sc->vchi_instance, &params, &handle);
+ 	if (status != 0)
+-		sc->vchi_handle = VCHIQ_SERVICE_HANDLE_INVALID;
+-}
++		return;
+ 
+-static void
++	atomic_store_rel_ptr((volatile uintptr_t *)&sc->vchi_handle,
++	    (uintptr_t)handle);
++	while (bcm2835_audio_dequeue(sc, handle) == 0)
++		;
++}
++
++/*
++ * Closes the service and disconnects the instance, each only if it exists.
++ * Returns 0 when nothing is left that can call back into sc, EBUSY when a
++ * signal kept interrupting the close or disconnect; detach then must not
++ * free sc, and may call this again.
++ *
++ * vchi_service_close() waits with down_interruptible() (vchiq_core.c) and
++ * returns VCHIQ_RETRY when the calling process has a signal pending, leaving
++ * the service open; vchi_disconnect() takes its lock uninterruptibly
++ * (vchiq_shutdown), so its retry below is only a safeguard.  The vchiq API offers no
++ * uninterruptible variant, and a signal stays pending while the process is
++ * in the kernel, so the call is repeated with a pause between the tries;
++ * the close itself proceeds in the vchiq slot handler thread meanwhile.  A
++ * repeated close of a service that has meanwhile become free returns
++ * VCHIQ_ERROR, which ends the loop: the service can no longer call back.
++ */
++static int
+ bcm2835_audio_release(struct bcm2835_audio_info *sc)
+ {
+-	int success;
++	int32_t status;
++	int tries;
+ 
+ 	if (sc->vchi_handle != VCHIQ_SERVICE_HANDLE_INVALID) {
+-		success = vchi_service_close(sc->vchi_handle);
+-		if (success != 0)
+-			printf("vchi_service_close failed: %d\n", success);
+-		vchi_service_release(sc->vchi_handle);
++		for (tries = 0;; tries++) {
++			status = vchi_service_close(sc->vchi_handle);
++			if (status != VCHIQ_RETRY)
++				break;
++			if (tries >= BCM2835_AUDIO_RETRY_MAX) {
++				printf("vchi_service_close interrupted\n");
++				return (EBUSY);
++			}
++			pause("bcmclose", BCM2835_AUDIO_RETRY_TICKS);
++		}
++		/*
++		 * A successful close drops the use count taken at open and
++		 * frees the handle (vchiq_shim.c, vchiq_core.c), so the
++		 * handle is released only when the close fails.
++		 */
++		if (status != 0) {
++			printf("vchi_service_close failed: %d\n", status);
++			vchi_service_release(sc->vchi_handle);
++		}
+ 		sc->vchi_handle = VCHIQ_SERVICE_HANDLE_INVALID;
+ 	}
+ 
+-	vchi_disconnect(sc->vchi_instance);
++	if (sc->vchiInitialised) {
++		for (tries = 0;; tries++) {
++			status = vchi_disconnect(sc->vchi_instance);
++			if (status != VCHIQ_RETRY)
++				break;
++			if (tries >= BCM2835_AUDIO_RETRY_MAX) {
++				printf("vchi_disconnect interrupted\n");
++				return (EBUSY);
++			}
++			pause("bcmdisc", BCM2835_AUDIO_RETRY_TICKS);
++		}
++		sc->vchiInitialised = 0;
++	}
++
++	return (0);
+ }
+ 
+ static void
+@@ -499,18 +609,22 @@
+ 	ch->playback_state = PLAYBACK_IDLE;
+ 
+ 	while (1) {
+-		if (sc->worker_state != WORKER_RUNNING)
+-			break;
+-
+ 		BCM2835_AUDIO_LOCK(sc);
+ 		/*
+ 		 * wait until there are flags set or buffer is ready
+-		 * to consume more samples
++		 * to consume more samples.  The state is checked in the
++		 * loop: detach only changes it, and an idle worker would
++		 * otherwise go back to sleep and never exit.
+ 		 */
+-		while ((sc->flags_pending == 0) &&
++		while (sc->worker_state == WORKER_RUNNING &&
++		    (sc->flags_pending == 0) &&
+ 		    bcm2835_audio_buffer_should_sleep(ch)) {
+ 			cv_wait_sig(&sc->worker_cv, &sc->lock);
+ 		}
++		if (sc->worker_state != WORKER_RUNNING) {
++			BCM2835_AUDIO_UNLOCK(sc);
++			break;
++		}
+ 		flags = sc->flags_pending;
+ 		/* Clear pending flags */
+ 		sc->flags_pending = 0;
+@@ -581,7 +695,15 @@
+ 		BCM2835_AUDIO_UNLOCK(sc);
+ 	}
+ 
++	/*
++	 * Only this thread talks to the firmware about playback, so it
++	 * stops a running stream before detach closes the service.
++	 */
++	if (ch->playback_state == PLAYBACK_PLAYING)
++		bcm2835_audio_stop(ch);
++
+ 	BCM2835_AUDIO_LOCK(sc);
++	ch->playback_state = PLAYBACK_IDLE;
+ 	sc->worker_state = WORKER_STOPPED;
+ 	cv_signal(&sc->worker_cv);
+ 	BCM2835_AUDIO_UNLOCK(sc);
+@@ -598,6 +720,8 @@
+ 	if (kproc_create(bcm2835_audio_worker, (void*)sc, &newp, 0, 0,
+ 	    "bcm2835_audio_worker") != 0) {
+ 		printf("failed to create bcm2835_audio_worker\n");
++		/* Detach waits only for a worker that exists. */
++		sc->worker_state = WORKER_STOPPED;
+ 	}
+ }
+ 
+@@ -823,9 +947,13 @@
+ 	struct sysctl_oid_list *tree;
+ 
+ 	/*
+-	 * Add system sysctl tree/handlers.
++	 * Add system sysctl tree/handlers.  They live in a context of the
++	 * softc, not the device context, so that detach removes them before
++	 * it frees the softc that they point into.
+ 	 */
+-	ctx = device_get_sysctl_ctx(sc->dev);
++	sysctl_ctx_init(&sc->sysctlCtx);
++	sc->sysctlInitialised = 1;
++	ctx = &sc->sysctlCtx;
+ 	tree_node = device_get_sysctl_tree(sc->dev);
+ 	tree = SYSCTL_CHILDREN(tree_node);
+ 	SYSCTL_ADD_PROC(ctx, tree, OID_AUTO, "dest",
+@@ -845,8 +973,8 @@
+ 			CTLFLAG_RD, &sc->pch.underruns,
+ 			"callback underruns");
+ 	SYSCTL_ADD_INT(ctx, tree, OID_AUTO, "freebuffer",
+-			CTLFLAG_RD, &sc->pch.available_space,
+-			sc->pch.available_space, "callbacks total");
++			CTLFLAG_RD, &sc->pch.available_space, 0,
++			"free space in the playback buffer, bytes");
+ 	SYSCTL_ADD_INT(ctx, tree, OID_AUTO, "starved",
+ 			CTLFLAG_RD, &sc->pch.starved,
+ 			sc->pch.starved, "number of starved conditions");
+@@ -856,6 +984,13 @@
+ bcm2835_audio_identify(driver_t *driver, device_t parent)
+ {
+ 
++	/*
++	 * Detach leaves the pcm child on vchiq, and identify runs again
++	 * on every load of this module; a second child would attach a
++	 * second driver instance to the one audio service.
++	 */
++	if (device_find_child(parent, "pcm", DEVICE_UNIT_ANY) != NULL)
++		return;
+ 	BUS_ADD_CHILD(parent, 0, "pcm", 0);
+ }
+ 
+@@ -895,6 +1030,7 @@
+ 		device_printf(sc->dev, "pcm_register failed\n");
+ 		goto no;
+ 	}
++	sc->pcmRegistered = 1;
+ 
+ 	bcm2835_audio_reset_channel(&sc->pch);
+ 	bcm2835_audio_create_worker(sc);
+@@ -902,7 +1038,11 @@
+ 	vchi_audio_sysctl_init(sc);
+ 
+ no:
+-	;
++	/* Tell detach that the partial or complete initialisation is final. */
++	BCM2835_AUDIO_LOCK(sc);
++	sc->initDone = 1;
++	cv_broadcast(&sc->worker_cv);
++	BCM2835_AUDIO_UNLOCK(sc);
+ }
+ 
+ static int
+@@ -919,6 +1059,9 @@
+ 	    "bcm_audio_lock", MTX_DEF);
+ 	cv_init(&sc->worker_cv, "worker_cv");
+ 	sc->vchi_handle = VCHIQ_SERVICE_HANDLE_INVALID;
++	/* WORKER_RUNNING is 0; there is no worker until delayed_init. */
++	sc->worker_state = WORKER_STOPPED;
++	bcm2835_audio_sc = sc;
+ 
+ 	/*
+ 	 * We need interrupts enabled for VCHI to work properly,
+@@ -933,34 +1076,101 @@
+     	return 0;
+ 
+ no:
++	/* A failed attach is not followed by detach: free here. */
++	bcm2835_audio_sc = NULL;
++	cv_destroy(&sc->worker_cv);
++	mtx_destroy(&sc->lock);
++	free(sc, M_DEVBUF);
+     	return ENXIO;
+ }
+ 
++/*
++ * Detach undoes what attach and delayed_init completed, in the reverse
++ * order, and can be called again after it failed with EBUSY or an error.
++ * State when detach runs, and what it does (steps as numbered below):
++ *
++ *  hook queued, delayed_init not started   1 removes the hook; the rest
++ *                                          finds nothing set up
++ *  worker thread not created               3 does not wait for it
++ *  vchi_initialise failed                  nothing to close or disconnect
++ *  vchi_connect or service open failed     4 disconnects, no service
++ *  mixer_init failed (no pcm_init)         4 closes and disconnects,
++ *                                          no pcm_unregister
++ *  pcm_register failed (after pcm_init)    4 as above, no pcm_unregister
++ *  all done, worker and sysctl running     2 to 6 in full
++ *
++ * 1. config_intrhook_drain() removes a hook that has not started, or waits
++ *    for one that runs; then the wait for initDone covers the rest of
++ *    delayed_init, which disestablishes the hook before it is finished.
++ * 2. The sysctl nodes go first: they point into the softc.
++ * 3. The worker stops a running stream and exits (cv_wait: a signal must
++ *    not end the wait while the worker still uses the softc).
++ * 4. The service is closed and the instance disconnected; only after this
++ *    can no callback run, so nothing is freed before.  EBUSY if a signal
++ *    interrupted it for too long: nothing has been freed.
++ * 5. pcm_unregister kills the channels, only if pcm_register succeeded.
++ * 6. The lock and the softc go.
++ */
+ static int
+ bcm2835_audio_detach(device_t dev)
+ {
+ 	int r;
+ 	struct bcm2835_audio_info *sc;
+-	sc = pcm_getdevinfo(dev);
+ 
+-	/* Stop worker thread */
++	sc = bcm2835_audio_sc;
++
++	/* 1. Let delayed_init finish, or keep it from starting. */
++	if (config_intrhook_drain(&sc->intr_hook) == ICHS_QUEUED) {
++		BCM2835_AUDIO_LOCK(sc);
++		sc->initDone = 1;
++		BCM2835_AUDIO_UNLOCK(sc);
++	}
+ 	BCM2835_AUDIO_LOCK(sc);
+-	sc->worker_state = WORKER_STOPPING;
+-	cv_signal(&sc->worker_cv);
+-	/* Wait for thread to exit */
++	while (!sc->initDone)
++		cv_wait(&sc->worker_cv, &sc->lock);
++	BCM2835_AUDIO_UNLOCK(sc);
++
++	/* 2. Remove the sysctl nodes. */
++	if (sc->sysctlInitialised) {
++		r = sysctl_ctx_free(&sc->sysctlCtx);
++		if (r != 0)
++			return (r);
++		sc->sysctlInitialised = 0;
++	}
++
++	/* 3. Stop worker thread */
++	BCM2835_AUDIO_LOCK(sc);
++	if (sc->worker_state == WORKER_RUNNING) {
++		sc->worker_state = WORKER_STOPPING;
++		cv_signal(&sc->worker_cv);
++	}
+ 	while (sc->worker_state != WORKER_STOPPED)
+-		cv_wait_sig(&sc->worker_cv, &sc->lock);
++		cv_wait(&sc->worker_cv, &sc->lock);
+ 	BCM2835_AUDIO_UNLOCK(sc);
+ 
+-	r = pcm_unregister(dev);
+-	if (r)
+-		return r;
++	/*
++	 * 4. Close the service before the channels and the lock go away:
++	 * the vchiq slot handler thread runs bcm2835_audio_callback(), which
++	 * takes sc->lock and calls chn_intr() for COMPLETE messages that
++	 * may still be on their way.
++	 */
++	r = bcm2835_audio_release(sc);
++	if (r != 0)
++		return (r);
++
++	/* 5. pcm_unregister() would only complain about an unregistered pcm. */
++	if (sc->pcmRegistered) {
++		r = pcm_unregister(dev);
++		if (r)
++			return r;
++		sc->pcmRegistered = 0;
++	}
+ 
++	/* 6. */
++	bcm2835_audio_sc = NULL;
+ 	mtx_destroy(&sc->lock);
+ 	cv_destroy(&sc->worker_cv);
+ 
+-	bcm2835_audio_release(sc);
+-
+     	free(sc, M_DEVBUF);
+ 
+ 	return 0;
+--- a/sys/contrib/vchiq/interface/vchiq_arm/vchiq_kern_lib.c
++++ b/sys/contrib/vchiq/interface/vchiq_arm/vchiq_kern_lib.c
+@@ -130,8 +130,16 @@
+ 	vchiq_log_trace(vchiq_core_log_level,
+ 		"%s(%p) called", __func__, instance);
+ 
+-	if (lmutex_lock_interruptible(&state->mutex) != 0)
+-		return VCHIQ_RETRY;
++	/*
++	 * Not interruptible: on a signal this used to return VCHIQ_RETRY
++	 * and keep the instance, which the callers that do not retry
++	 * (vchiq_release_instance(), a single vchi_disconnect()) leaked.
++	 * The mutex is held only for the short connect, open and shutdown
++	 * calls.  A service whose removal a signal interrupted still makes
++	 * vchiq_shutdown_internal() return VCHIQ_RETRY; the instance is
++	 * then kept for the next call.
++	 */
++	lmutex_lock(&state->mutex);
+ 
+ 	/* Remove all services */
+ 	status = vchiq_shutdown_internal(state, instance);
+--- a/sys/contrib/vchiq/interface/vchiq_arm/vchiq_kmod.c
++++ b/sys/contrib/vchiq/interface/vchiq_arm/vchiq_kmod.c
+@@ -99,7 +99,6 @@
+ 
+ /* 
+  * Extern functions */
+-void vchiq_exit(void);
+ int vchiq_init(void);
+ 
+ extern VCHIQ_STATE_T g_state;
+@@ -240,26 +239,34 @@
+ 	return (err);
+ }
+ 
++/*
++ * Detach is always refused: attach succeeds only after vchiq_init(), and
++ * from then on the shared memory cannot be taken back.
++ *
++ * - vchiq_init() gives the bus address of the slots to the firmware over
++ *   the mailbox, and this code has no message that makes the firmware
++ *   stop using them; freeing the slots would let it write into memory
++ *   the kernel has reused.
++ * - The slot handler, recycle and sync threads (vchiq_core.c) and the
++ *   keepalive thread (vchiq_arm.c) loop for ever, have no stop request
++ *   and are not joined, so they would run on in freed module text.
++ *
++ * Refusing here also refuses the module: devclass_delete_driver() stops
++ * on the error, so "kldunload vchiq" fails with EBUSY and everything stays
++ * as it was.  The children (pcm from bcm2835_audio) are not detached first,
++ * as detaching them and then refusing would only take the sound away;
++ * they are detached when their own module is unloaded.  bcm_vchiq_sc
++ * stays set because the device stays attached.
++ */
+ static int
+ bcm_vchiq_detach(device_t dev)
+ {
+-	struct bcm_vchiq_softc *sc = device_get_softc(dev);
+-
+-	vchiq_exit();
+ 
+-	if (sc->intr_hl)
+-                bus_teardown_intr(dev, sc->irq_res, sc->intr_hl);
+-	bus_release_resource(dev, SYS_RES_IRQ, 0,
+-		sc->irq_res);
+-	bus_release_resource(dev, SYS_RES_MEMORY, 0,
+-		sc->mem_res);
+-
+-	mtx_destroy(&sc->lock);
+-
+-	return (0);
++	device_printf(dev,
++	    "cannot detach: the firmware keeps using the shared memory\n");
++	return (EBUSY);
+ }
+ 
+-
+ static device_method_t bcm_vchiq_methods[] = {
+ 	DEVMETHOD(device_probe,		bcm_vchiq_probe),
+ 	DEVMETHOD(device_attach,	bcm_vchiq_attach),
+--- a/sys/contrib/vchiq/interface/vchiq_arm/vchiq_shim.c
++++ b/sys/contrib/vchiq/interface/vchiq_arm/vchiq_shim.c
+@@ -700,6 +700,23 @@
+ 		if (status == VCHIQ_SUCCESS) {
+ 			service_free(service);
+ 			service = NULL;
++		} else if (status != VCHIQ_RETRY) {
++			/*
++			 * A close that was interrupted (VCHIQ_RETRY) and
++			 * then repeated finds the service already gone and
++			 * fails: the vchiq service no longer exists, nothing
++			 * can call back, and this structure would leak.  A
++			 * service that still exists stays with its owner.
++			 */
++			VCHIQ_SERVICE_T *vchiqService =
++				find_service_by_handle(service->handle);
++
++			if (vchiqService != NULL)
++				unlock_service(vchiqService);
++			else {
++				service_free(service);
++				service = NULL;
++			}
+ 		}
+ 
+ 		ret = vchiq_status_to_vchi(status);
+--- a/sys/contrib/vchiq/interface/vchiq_arm/vchiq_core.c
++++ b/sys/contrib/vchiq/interface/vchiq_arm/vchiq_core.c
+@@ -3096,14 +3096,23 @@
+ vchiq_shutdown_internal(VCHIQ_STATE_T *state, VCHIQ_INSTANCE_T instance)
+ {
+ 	VCHIQ_SERVICE_T *service;
++	VCHIQ_STATUS_T status;
+ 	int i;
+ 
+-	/* Find all services registered to this client and enable them. */
++	/* Find all services registered to this client and remove them. */
+ 	i = 0;
+ 	while ((service = next_service_by_instance(state, instance,
+ 		&i)) !=	NULL) {
+-		(void)vchiq_remove_service(service->handle);
++		status = vchiq_remove_service(service->handle);
+ 		unlock_service(service);
++		/*
++		 * A signal interrupted the wait for the removal, which goes
++		 * on in the slot handler thread.  The service still points
++		 * to the instance, so the caller must keep the instance and
++		 * call again; other failures mean the service is gone.
++		 */
++		if (status == VCHIQ_RETRY)
++			return VCHIQ_RETRY;
+ 	}
+ 
+ 	return VCHIQ_SUCCESS;
