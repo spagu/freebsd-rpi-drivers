@@ -56,6 +56,7 @@
 #include <machine/bus.h>
 #include <machine/resource.h>
 
+#include "rpi_detect.h"
 #include "cywfm_var.h"
 #include "cywfm_wlonrule.h"
 
@@ -105,37 +106,32 @@ cywfmGioGuardsHold(struct cywfmSoftc *sc, bool managePins,
 	const struct cywfmBoard *board = sc->boardInfo;
 	struct cywfmGioFacts f;
 	enum cywfmGioGuard guard;
-	char *override, *product, *vendor, *version, *sku;
+	struct rpiSmbios bios;
+	char *override;
 	char detail[CYWFM_GIO_TEXT_LEN + 48];
 
 	override = kern_getenv("hw.cywfm.board");
-	product = kern_getenv("smbios.system.product");
-	vendor = kern_getenv("smbios.bios.vendor");
-	version = kern_getenv("smbios.bios.version");
-	sku = kern_getenv("smbios.system.sku");
+	rpiSmbiosGet(&bios);
 	memset(&f, 0, sizeof(f));
 	f.managePins = managePins;
 	f.boardHasGio = board->gioBase != 0;
 	f.boardProduct = board->product;
 	f.boardOverride = override != NULL && override[0] != '\0';
-	f.product = product;
-	f.biosVendor = vendor;
-	f.biosVersion = version;
-	f.sku = sku;
+	f.product = bios.product;
+	f.biosVendor = bios.biosVendor;
+	f.biosVersion = bios.biosVersion;
+	f.sku = bios.sku;
 	cywfmGioGpioScan(board, &f.gpioAttached, &f.gpioWlOn);
 	guard = cywfmGioGuardCheck(&f);
 	if (guard != CYWFM_GIO_GUARD_OK) {
 		snprintf(detail, sizeof(detail), " (product \"%s\", firmware "
-		    "\"%s\" \"%s\", SKU \"%s\")", product != NULL ? product :
-		    "", vendor != NULL ? vendor : "",
-		    version != NULL ? version : "", sku != NULL ? sku : "");
+		    "\"%s\" \"%s\", SKU \"%s\")",
+		    rpiSmbiosText(bios.product), rpiSmbiosText(bios.biosVendor),
+		    rpiSmbiosText(bios.biosVersion), rpiSmbiosText(bios.sku));
 		cywfmGioNotUsed(guard, detail);
 	}
 	*route = cywfmGioRouteOf(&f);
-	freeenv(sku);
-	freeenv(version);
-	freeenv(vendor);
-	freeenv(product);
+	rpiSmbiosFree(&bios);
 	freeenv(override);
 	return (guard == CYWFM_GIO_GUARD_OK);
 }

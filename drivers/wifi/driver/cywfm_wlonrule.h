@@ -119,7 +119,6 @@ struct cywfmWlOnStep {
 };
 
 enum cywfmGioMode cywfmGioModeParse(int value);
-bool	cywfmGioRevisionOk(const char *sku);
 enum cywfmGioGuard cywfmGioGuardCheck(const struct cywfmGioFacts *f);
 const char *cywfmGioGuardText(enum cywfmGioGuard guard);
 

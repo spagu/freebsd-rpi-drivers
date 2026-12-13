@@ -13,6 +13,10 @@ CYWFM_BUS!=	sysctl -n kern.conftxt 2>/dev/null | \
 		grep -q '^options[[:space:]]*MMCCAM' && echo sdiob || echo mmcbr
 .endif
 
+COMMON=	${.CURDIR}/../../../common
+.PATH:	${COMMON}
+CFLAGS+= -I${COMMON}
+
 KMOD=	cywfm
 SRCS=	cywfm.c cywfm_backplane.c cywfm_bcdc.c cywfm_board.c cywfm_bus.c
 SRCS+=	cywfm_cccr.c cywfm_cm3.c cywfm_cr4.c
@@ -58,6 +62,7 @@ SRCS+=	cywfm_mmcbr.c cywfm_card.c cywfm_guard.c cywfm_host.c cywfm_io.c
 SRCS+=	cywfm_ioblock.c
 SRCS+=	cywfm_irqfix.c cywfm_pins.c cywfm_wlon.c cywfm_hshost.c cywfm_cardhost.c
 SRCS+=	cywfm_gio.c cywfm_giogpio.c cywfm_wlonrule.c cywfm_cardpins.c
+SRCS+=	rpi_board.c rpi_detect.c
 SRCS+=	gpio_if.h mmcbr_if.h sdhci_if.h
 # dev/sdhci/sdhci.h (cywfm_irqfix.c) includes it.
 SRCS+=	opt_mmccam.h

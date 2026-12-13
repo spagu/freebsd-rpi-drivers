@@ -57,36 +57,6 @@ testMode(void)
 }
 
 static void
-testRevision(void)
-{
-
-	/* The board's own SKU, lower case, and the code without padding. */
-	CHECK(cywfmGioRevisionOk("0000000000D04170"));
-	CHECK(cywfmGioRevisionOk("0000000000d04170"));
-	CHECK(cywfmGioRevisionOk("D04170"));
-	/* 4 GB and 2 GB Pi 5 Model B: type 0x17 too. */
-	CHECK(cywfmGioRevisionOk("C04170"));
-	CHECK(cywfmGioRevisionOk("B04170"));
-	/* CM5 (0x18), Pi 500 (0x19), CM5 Lite (0x1a). */
-	CHECK(!cywfmGioRevisionOk("D04180"));
-	CHECK(!cywfmGioRevisionOk("D04190"));
-	CHECK(!cywfmGioRevisionOk("D041A0"));
-	/* Pi 4 Model B (0x11). */
-	CHECK(!cywfmGioRevisionOk("D03114"));
-	/* Type 0x17 without the new-style flag (bit 23). */
-	CHECK(!cywfmGioRevisionOk("000170"));
-	/* Wider than 32 bits, too long, not hex, empty, absent. */
-	CHECK(!cywfmGioRevisionOk("0000000100D04170"));
-	CHECK(!cywfmGioRevisionOk("00000000000D04170"));
-	CHECK(!cywfmGioRevisionOk("D04170 "));
-	CHECK(!cywfmGioRevisionOk("D0417G"));
-	CHECK(!cywfmGioRevisionOk("d0417g"));
-	CHECK(!cywfmGioRevisionOk("0x0D04170"));
-	CHECK(!cywfmGioRevisionOk(""));
-	CHECK(!cywfmGioRevisionOk(NULL));
-}
-
-static void
 testGuards(void)
 {
 	struct cywfmGioFacts f;
@@ -361,7 +331,6 @@ main(void)
 {
 
 	testMode();
-	testRevision();
 	testGuards();
 	testGuardText();
 	testRoute();

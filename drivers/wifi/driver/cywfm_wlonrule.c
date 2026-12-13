@@ -14,23 +14,8 @@
 #include <string.h>
 #endif
 
+#include "rpi_board.h"
 #include "cywfm_wlonrule.h"
-
-#define	REV_NEW_STYLE	(1u << 23)	/* revision code flag */
-#define	REV_TYPE(code)	(((code) >> 4) & 0xffu)
-#define	REV_TYPE_PI5	0x17u		/* 0x18 CM5, 0x19 500, 0x1a CM5 Lite */
-#define	SKU_MAX_DIGITS	16		/* the firmware writes 16 */
-
-/*
- * The boot firmware releases whose use of GIO was read (the design's
- * section 2).  A new release needs a new review before it goes here.
- */
-static const struct {
-	const char	*vendor;
-	const char	*version;
-} cywfmGioFirmware[] = {
-	{ "worproject", "v0.3" },
-};
 
 static const struct cywfmWlOnStep cywfmWlOnSteps[] = {
 	{ "low", false, CYWFM_WL_ON_LOW_MS },
@@ -77,36 +62,6 @@ cywfmGioModeParse(int value)
 }
 
 /*
- * The SMBIOS SKU, which the firmware writes as the board revision code
- * in 16 hex digits: a 32-bit new-style code of type Pi 5 Model B.
- */
-bool
-cywfmGioRevisionOk(const char *sku)
-{
-	uint64_t code = 0;
-	size_t i;
-	char c;
-
-	if (sku == NULL || sku[0] == '\0')
-		return (false);
-	for (i = 0; sku[i] != '\0'; i++) {
-		if (i == SKU_MAX_DIGITS)
-			return (false);
-		c = sku[i];
-		if (c >= '0' && c <= '9')
-			code = code * 16 + (uint64_t)(c - '0');
-		else if (c >= 'a' && c <= 'f')
-			code = code * 16 + (uint64_t)(c - 'a' + 10);
-		else if (c >= 'A' && c <= 'F')
-			code = code * 16 + (uint64_t)(c - 'A' + 10);
-		else
-			return (false);
-	}
-	return (code <= 0xffffffffu && (code & REV_NEW_STYLE) != 0 &&
-	    REV_TYPE(code) == REV_TYPE_PI5);
-}
-
-/*
  * Guards 0-4 of the design that need no hardware, in order; the first
  * that fails is returned.  Guard 4 fails on a GPIO driver only when none
  * of them names the WL_ON pin; with one that does, the route is gpio(4).
@@ -116,7 +71,6 @@ cywfmGioRevisionOk(const char *sku)
 enum cywfmGioGuard
 cywfmGioGuardCheck(const struct cywfmGioFacts *f)
 {
-	size_t i;
 
 	if (!f->managePins)
 		return (CYWFM_GIO_GUARD_MANAGE_PINS);
@@ -126,14 +80,9 @@ cywfmGioGuardCheck(const struct cywfmGioFacts *f)
 		return (CYWFM_GIO_GUARD_OVERRIDE);
 	if (!cywfmStrEq(f->product, f->boardProduct))
 		return (CYWFM_GIO_GUARD_PRODUCT);
-	for (i = 0; i < sizeof(cywfmGioFirmware) /
-	    sizeof(cywfmGioFirmware[0]); i++)
-		if (cywfmStrEq(f->biosVendor, cywfmGioFirmware[i].vendor) &&
-		    cywfmStrEq(f->biosVersion, cywfmGioFirmware[i].version))
-			break;
-	if (i == sizeof(cywfmGioFirmware) / sizeof(cywfmGioFirmware[0]))
+	if (!rpiPi5FirmwareKnown(f->biosVendor, f->biosVersion))
 		return (CYWFM_GIO_GUARD_FIRMWARE);
-	if (!cywfmGioRevisionOk(f->sku))
+	if (!rpiPi5RevisionOk(f->sku))
 		return (CYWFM_GIO_GUARD_REVISION);
 	if (f->gpioAttached && !f->gpioWlOn)
 		return (CYWFM_GIO_GUARD_GPIO);

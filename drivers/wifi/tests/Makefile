@@ -97,7 +97,7 @@
 
 CC ?=		cc
 DRIVER =	../driver
-TESTFLAGS =	-std=c11 -Wall -Wextra -Werror -O0 -g --coverage -I$(DRIVER)
+TESTFLAGS =	-std=c11 -Wall -Wextra -Werror -O0 -g --coverage -I$(DRIVER) -I../../../common
 SDIO_SRCS =	$(DRIVER)/cywfm_sdio.c $(DRIVER)/cywfm_cccr.c
 CHIP_SRCS =	$(DRIVER)/cywfm_chip.c
 IRQ_SRCS =	$(DRIVER)/cywfm_irq.c
@@ -136,7 +136,7 @@ MONFRAME_SRCS =	$(DRIVER)/cywfm_monframe.c $(DRIVER)/cywfm_monhdr.c \
 		$(DRIVER)/cywfm_monrtap.c $(DRIVER)/cywfm_wlchan.c \
 		$(MONPROBE_SRCS) $(BCDC_SRCS)
 START_SRCS =	$(DRIVER)/cywfm_start.c
-WLONRULE_SRCS =	$(DRIVER)/cywfm_wlonrule.c
+WLONRULE_SRCS =	$(DRIVER)/cywfm_wlonrule.c ../../../common/rpi_board.c
 FCSTALL_SRCS =	$(DRIVER)/cywfm_fcstall.c
 FAULT_SRCS =	$(DRIVER)/cywfm_fault.c
 CARDPINS_SRCS =	$(DRIVER)/cywfm_cardpins.c
