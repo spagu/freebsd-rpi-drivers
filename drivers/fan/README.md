@@ -1,7 +1,7 @@
 # freebsd-rpi-fan
 
 ![FreeBSD 15.0 tested](https://img.shields.io/badge/FreeBSD%2015.0-tested-2DA44E?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white)
-![FreeBSD 15.1 partly tested](https://img.shields.io/badge/FreeBSD%2015.1-partly%20tested-9A6700?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white)
+![FreeBSD 15.1 tested](https://img.shields.io/badge/FreeBSD%2015.1-tested-2DA44E?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white)
 ![Raspberry Pi 5](https://img.shields.io/badge/Raspberry%20Pi-5-C51A4A?style=flat-square&labelColor=1f2328&logo=raspberrypi&logoColor=white)
 ![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-3D7EBB?style=flat-square&labelColor=1f2328)
 ![Host test coverage 100%](https://img.shields.io/badge/host%20tests-100%25%20coverage-2DA44E?style=flat-square&labelColor=1f2328)
@@ -16,7 +16,7 @@ FreeBSD has no driver for the fan output of the Pi 5, so a fan on the FAN connec
 | Release | Board | Status |
 |---|---|---|
 | FreeBSD 15.0-RELEASE arm64, GENERIC (`releng/15.0-n280995-7aedc8de6446`) | Raspberry Pi 5 Model B | tested 2026-11-29 |
-| FreeBSD 15.1-RELEASE-p7 arm64, GENERIC | Raspberry Pi 5 Model B | partly tested 2026-12-02: builds, attaches, loads at boot, `hw.rp1fan` readable; fan speeds, range checks and unload not yet run |
+| FreeBSD 15.1-RELEASE-p7 arm64, GENERIC | Raspberry Pi 5 Model B | tested 2026-12-13 |
 
 ## Where the fan plugs in
 
@@ -45,7 +45,7 @@ These are the values the Raspberry Pi documentation gives for this fan. A level 
 On the board, as root (`su -`; the FreeBSD Raspberry Pi image has no `sudo`), with the kernel sources of the running release in `/usr/src`:
 
 ```sh
-make install                              # builds, copies rp1fan.ko to /boot/modules, runs kldxref
+make install                              # builds rp1fan.ko and copies it to /boot/modules
 sysrc kld_list+=rp1fan                    # load at every boot
 kldload rp1fan
 ```
@@ -56,7 +56,7 @@ The kernel log then shows one line:
 rp1fan: RP1 at 0x1f00000000, 48.5 C, level 0, speed 0
 ```
 
-`make deinstall` removes the file again (and `sysrc kld_list-=rp1fan` takes it out of the boot list). `make load`, `make status` and `make unload` are shortcuts for `kldload` from the build directory, `sysctl hw.rp1fan` and `kldunload`. `DESTDIR` and `MODDIR` change where `make install` puts the file.
+To uninstall, run `make deinstall` and `sysrc kld_list-=rp1fan`. `make load`, `make status` and `make unload` are shortcuts for `kldload` from the build directory, `sysctl hw.rp1fan` and `kldunload`. `DESTDIR` and `MODDIR` change where `make install` puts the file.
 
 ## Sysctls
 
@@ -73,7 +73,7 @@ rp1fan: RP1 at 0x1f00000000, 48.5 C, level 0, speed 0
 | `hw.rp1fan.hyst` | write | hysteresis of all levels, milli-°C, 0-20000 | 5000 |
 | `hw.rp1fan.manual` | write | fixed speed 0-255, or -1 to follow the temperature | -1 |
 
-Values outside the ranges are refused. To keep the fan turning at all times, set `trip0` to 0. Settings that should survive a restart go into `/etc/sysctl.conf`, for example `hw.rp1fan.trip0=45000` and `hw.rp1fan.hyst=3000`; the module has to be loaded before they are applied.
+Values outside the ranges are refused. To keep the fan turning at all times, set `trip0` to 0. Settings that should survive a restart go into `/etc/sysctl.conf`, for example `hw.rp1fan.trip0=45000`; they are applied at boot once `kld_list` has loaded the module.
 
 A manual speed wins over everything, a missing sensor reading included; set it back to -1 after use.
 
@@ -97,26 +97,19 @@ make coverage    # the same, and fails below 100% line or branch coverage
 | `driver/rp1fan_hw.c` (register sequences, run on arrays) | `tests/test_hw.c` | 100% lines, 100% branches |
 | `driver/rp1fan.c`, `rp1fan_map.c`, `rp1fan_sysctl.c` (kernel glue) | on the board, below | not measured |
 
-On the board, FreeBSD 15.0-RELEASE, 2026-11-29:
+On the board, FreeBSD 15.1-RELEASE-p7, 2026-12-13:
 
 | Step | Result |
 |---|---|
-| `make module` | builds with the kernel's `-Werror`, no warnings |
-| `kldload` | `rp1fan: RP1 at 0x1f00000000, 48.5 C, level 0, speed 0` |
-| `hw.rp1fan.manual` = 255, 125, 75, 0 | `hw.rp1fan.rpm` = 9649, 5995, 3574, 0 |
-| `manual=300`, `speed0=999` | refused, `Invalid argument` |
-| `trip0` set below the temperature | level 1, speed 75, 3320 RPM |
-| `kldunload` | `rp1fan: unloaded, fan left at full speed`; loads again |
-| restart with `kld_list` | module loaded, `hw.rp1fan` present |
-
-On the board, FreeBSD 15.1-RELEASE-p7, 2026-12-02:
-
-| Step | Result |
-|---|---|
-| `make` against the 15.1 `/usr/src/sys` | builds, 0 warnings (source files identical to this tree; only a comment in `rp1fan_reg.h` differed) |
-| load from `kld_list` at boot | attached in 2 of 2 boots: `rp1fan: RP1 at 0x1f00000000, 47.9 C, level 0, speed 0` |
-| running | later `56.2 C, level 1, speed 75`; `sysctl hw.rp1fan` lists all 16 values, `rpm` 3468 at speed 75 |
-| fan speeds, range checks, `kldunload`, reload | not run on 15.1 |
+| `make install` | builds with the kernel's `-Werror`, no warnings; module in `/boot/modules` |
+| `kldload` | `rp1fan: RP1 at 0x1f00000000, 46.8 C, level 0, speed 0` |
+| `hw.rp1fan.manual` = 255, 125, 75, 0 | `hw.rp1fan.rpm` = 10063, 6291, 3761, 0 |
+| values out of range for `manual`, `speed0`, `speed3`, `trip0`, `trip3`, `hyst` | refused, `Invalid argument` |
+| `trip0` set below the temperature | level 1, speed 75, 3425 RPM |
+| `trip0` set 2 °C above the temperature | level 1 stays with `hyst` 5000, level 0 with `hyst` 500 |
+| `kldunload` | `rp1fan: unloaded, fan left at full speed` |
+| unload and load again | 10 of 10 |
+| restart with `kld_list` and `trip0` in `/etc/sysctl.conf` | module loaded, `trip0` applied |
 
 ## Layout
 
@@ -129,7 +122,7 @@ On the board, FreeBSD 15.1-RELEASE-p7, 2026-12-02:
 
 ## Patches for aphor/FreeBSD15-RPi5-modules
 
-That repository has two fan modules of its own, `bcm2712` and `rpi5`. Three fixes for them are kept here as patch files, one commit each on top of its commit `ecacf2b`. They have not been compiled.
+That repository has two fan modules of its own, `bcm2712` and `rpi5`. Three fixes for them are kept here as patch files, one commit each on top of its commit `ecacf2b`. They compile on FreeBSD 15.1; nobody has loaded the patched modules.
 
 | Patch | What it changes |
 |---|---|
