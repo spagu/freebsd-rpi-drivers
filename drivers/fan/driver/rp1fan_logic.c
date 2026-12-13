@@ -40,15 +40,6 @@ rp1fanSetHyst(struct rp1fanConfig *cfg, uint32_t hyst)
 }
 
 bool
-rp1fanBoardKnown(const char *product)
-{
-
-	if (product == NULL)
-		return (false);
-	return (strcmp(product, "Raspberry Pi 5 Model B") == 0);
-}
-
-bool
 rp1fanTempFromRaw(uint32_t raw, int32_t *milliC)
 {
 	int32_t temp;

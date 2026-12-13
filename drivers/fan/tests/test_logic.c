@@ -19,16 +19,6 @@ rawFor(uint32_t code)
 }
 
 static void
-testBoard(void)
-{
-
-	CHECK(rp1fanBoardKnown("Raspberry Pi 5 Model B"));
-	CHECK(!rp1fanBoardKnown("Raspberry Pi 4 Model B"));
-	CHECK(!rp1fanBoardKnown(""));
-	CHECK(!rp1fanBoardKnown(NULL));
-}
-
-static void
 testTemp(void)
 {
 	int32_t milliC = 12345;
@@ -171,7 +161,6 @@ int
 main(void)
 {
 
-	testBoard();
 	testTemp();
 	testState();
 	testHyst();

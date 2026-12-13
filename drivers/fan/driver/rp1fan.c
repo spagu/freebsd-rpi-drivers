@@ -22,6 +22,7 @@
 #include <sys/callout.h>
 #include <sys/sysctl.h>
 
+#include "rpi_detect.h"
 #include "rp1fan_var.h"
 #include "rp1fan_map.h"
 #include "rp1fan_reg.h"
@@ -70,7 +71,7 @@ rp1fanCheckBoard(int force)
 	bool known;
 
 	product = kern_getenv("smbios.system.product");
-	known = rp1fanBoardKnown(product);
+	known = rpiBoardByProduct(product) == RPI_BOARD_PI5;
 	if (!known)
 		printf("rp1fan: board \"%s\" is not known%s\n",
 		    product != NULL ? product : "(no SMBIOS product)",

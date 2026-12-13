@@ -46,9 +46,6 @@ void		rp1fanDefaults(struct rp1fanConfig *cfg);
 /* The same hysteresis for every level. */
 void		rp1fanSetHyst(struct rp1fanConfig *cfg, uint32_t hyst);
 
-/* True for the SMBIOS system product names the module knows. */
-bool		rp1fanBoardKnown(const char *product);
-
 /*
  * Sensor register to milli-degrees C.  False when the register carries
  * no valid reading or the result is outside TEMP_MIN..TEMP_MAX; milliC is
