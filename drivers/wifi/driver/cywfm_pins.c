@@ -250,7 +250,7 @@ cywfmPinsSetUp(struct cywfmSoftc *sc)
 	if (error != 0)
 		return (error);
 	freeCard = board->freeCardPins;
-	if (freeCard && board->compatible == NULL && !cywfmCardPinsSafe(sc)) {
+	if (freeCard && board->id == RPI_BOARD_UNKNOWN && !cywfmCardPinsSafe(sc)) {
 		printf("cywfm: unlisted board: GPIO 48-53 not on alt3, "
 		    "left alone\n");
 		freeCard = false;

@@ -30,10 +30,24 @@ enum rpiBoard {
 	RPI_BOARD_PI5,
 	RPI_BOARD_PI3,
 	RPI_BOARD_PI2,		/* v1.1, BCM2836, armv7 */
+	RPI_BOARD_CM5,		/* Compute Module 5; not found by itself */
+	RPI_BOARD_PI500,	/* not found by itself */
 };
 
 /* "Raspberry Pi 5 Model B"; "unknown board" for RPI_BOARD_UNKNOWN. */
 const char	*rpiBoardName(enum rpiBoard board);
+
+/*
+ * The device tree name of the board ("raspberrypi,4-model-b"), also for
+ * boards that boot without a device tree; NULL for RPI_BOARD_UNKNOWN.
+ */
+const char	*rpiBoardCompatible(enum rpiBoard board);
+
+/* The board with exactly this device tree name; NULL gives unknown. */
+enum rpiBoard	rpiBoardByCompatible(const char *compatible);
+
+/* SMBIOS product name of the board, NULL when it has none. */
+const char	*rpiBoardProduct(enum rpiBoard board);
 
 /*
  * The board with this SMBIOS product name, which must match exactly.
@@ -44,8 +58,9 @@ enum rpiBoard	rpiBoardByProduct(const char *product);
 
 /*
  * The first board whose device tree name isCompatible() accepts.
- * arg is passed through.  Never the Pi 5: the drivers know it only as
- * it boots today, through UEFI and ACPI.
+ * arg is passed through.  Never the Pi 5, the Compute Module 5 or the
+ * Pi 500: the drivers know them only as they boot today, through UEFI
+ * and ACPI, or take their name from rpiBoardByCompatible().
  */
 enum rpiBoard	rpiBoardByFdt(bool (*isCompatible)(const char *, void *),
 		    void *arg);

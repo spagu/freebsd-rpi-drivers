@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- **`driver/cywfm_board.c` uses `enum rpiBoard` and the board list of `common/rpi_board.[ch]`.** The table keeps only what the module does on each board. The same boards are recognised by the same device tree and SMBIOS names, `hw.cywfm.board` and the "handled as ..." line print the same text. `cywfmBoardName()` gives the name for the log. Host tests, `driver/cywfm_board.c` 100% of lines and branches; not loaded on a board.
 - **`tools/fetch-firmware.sh` runs `common/fetch-firmware.sh`** (one script for wifi and bluetooth). Options and output are unchanged; `tools/firmware.list` stays here.
 
 ### Added

@@ -31,6 +31,7 @@ usage() {
 HERE=$(cd "$(dirname "$0")" && pwd)
 AWK=$HERE/board-report.awk
 BOARDS=$HERE/../driver/cywfm_board.c
+BOARDLIST=$HERE/../../../common/rpi_board.c
 dumpIn=
 dumpOut=
 
@@ -44,12 +45,30 @@ done
 shift $((OPTIND - 1))
 [ $# -eq 0 ] || usage
 
+# profiles: "device tree name<TAB>SMBIOS product" of each board that has a
+# profile in cywfm_board.c; the names are in the board list of common/.
+profiles() {
+	[ -r "$BOARDS" ] && [ -r "$BOARDLIST" ] || return 0
+	awk '
+	FNR == 1 { fileNo++ }
+	fileNo == 1 && /\.id = RPI_BOARD_/ {
+		sub(/.*\.id = /, ""); sub(/,.*/, ""); has[$0] = 1; next
+	}
+	fileNo == 2 && /^[[:space:]]*\{ RPI_BOARD_/ { row = "" ; inRow = 1 }
+	fileNo == 2 && inRow {
+		row = row $0
+		if ($0 !~ /\},[[:space:]]*$/) next
+		inRow = 0
+		id = row; sub(/^[[:space:]]*\{ /, "", id); sub(/,.*/, "", id)
+		n = split(row, q, "\"")
+		if (q[3] ~ /NULL/) { compat = q[4]; product = "" }
+		else { product = q[4]; compat = q[6] }
+		if (id in has) printf "%s\t%s\n", compat, product
+	}' "$BOARDS" "$BOARDLIST"
+}
+
 # Boards with a profile, read from the board table when it is at hand.
-known="raspberrypi,4-model-b"
-if [ -r "$BOARDS" ]; then
-	known="$known $(sed -n 's/^[[:space:]]*\.compatible = "\(raspberrypi,[^"]*\)".*/\1/p' \
-	    "$BOARDS" | tr '\n' ' ')"
-fi
+known="raspberrypi,4-model-b $(profiles | cut -f1 | tr '\n' ' ')"
 
 work=$(mktemp) || exit 1
 trap 'rm -f "$work"' EXIT
@@ -105,11 +124,8 @@ runningSystem() {
 acpiReport() {
 	product=$(kenv -q smbios.system.product 2>/dev/null)
 	# The profile that lists this SMBIOS product name.
-	profile=$(sed -n \
-	    -e 's/^[[:space:]]*\.compatible = "\([^"]*\)".*/c=\1/p' \
-	    -e 's/^[[:space:]]*\.product = "\([^"]*\)".*/\1/p' "$BOARDS" 2>/dev/null |
-	    awk -v p="$product" '/^c=/ { c = substr($0, 3); next }
-		$0 == p && p != "" { print c; exit }')
+	profile=$(profiles | awk -F'\t' -v p="$product" \
+	    '$2 == p && p != "" { print $1; exit }')
 	moduleBoard=$(sysctl -n hw.cywfm.board 2>/dev/null)
 	echo "# cywfm board report: ${product:-unknown board} (no device tree)"
 	echo

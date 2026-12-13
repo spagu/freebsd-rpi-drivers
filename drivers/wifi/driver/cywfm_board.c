@@ -8,10 +8,6 @@
  * Board profiles.  See cywfm_board.h.
  */
 
-#ifndef _KERNEL
-#include <string.h>
-#endif
-
 #include "cywfm_board.h"
 
 #define	MAX_REV		31
@@ -29,11 +25,10 @@ static const struct cywfmBoardFw zero2wFw[] = {
 	{ 0xa9a6, 1u << 2, "brcmfmac43436-sdio", true },
 };
 
-/* The last entry, without a device tree name, is the fallback. */
+/* The last entry, RPI_BOARD_UNKNOWN, is the fallback. */
 static const struct cywfmBoard cywfmBoards[] = {
 	{
-		.compatible = "raspberrypi,model-zero-2-w",
-		.name = "Raspberry Pi Zero 2 W",
+		.id = RPI_BOARD_ZERO2W,
 		.pullUpStart = true,
 		.wlOnSocPin = 41,
 		.fw = zero2wFw,
@@ -47,15 +42,12 @@ static const struct cywfmBoard cywfmBoards[] = {
 		 * expander (the board's device tree).  The chip table names
 		 * the files of chip 0xa9a6 revision 1 on this board.
 		 */
-		.compatible = "raspberrypi,3-model-b",
-		.name = "Raspberry Pi 3 Model B",
+		.id = RPI_BOARD_PI3,
 		.wlOnSocPin = -1,
 	},
 	{
-		.compatible = "raspberrypi,5-model-b",
-		.name = "Raspberry Pi 5 Model B",
+		.id = RPI_BOARD_PI5,
 		.wlOnSocPin = -1,
-		.product = "Raspberry Pi 5 Model B",
 		.hostDriver = "sdhci_acpi",
 		.hostMemStart = 0x1001100000ull,
 		.fwPins = true,
@@ -64,20 +56,17 @@ static const struct cywfmBoard cywfmBoards[] = {
 		.gioWlOnPin = 28,
 	},
 	{
-		.compatible = "raspberrypi,5-compute-module",
-		.name = "Raspberry Pi Compute Module 5",
+		.id = RPI_BOARD_CM5,
 		.wlOnSocPin = -1,
 		.sdiobOnly = true,
 	},
 	{
-		.compatible = "raspberrypi,500",
-		.name = "Raspberry Pi 500",
+		.id = RPI_BOARD_PI500,
 		.wlOnSocPin = -1,
 		.sdiobOnly = true,
 	},
 	{
-		.compatible = "raspberrypi,4-model-b",
-		.name = "Raspberry Pi 4 Model B",
+		.id = RPI_BOARD_PI4,
 		.freeCardPins = true,
 		.sharedIrq = true,
 		.wlOnSocPin = -1,
@@ -88,7 +77,7 @@ static const struct cywfmBoard cywfmBoards[] = {
 		 * Any board not listed: the hardware of the Pi 4 entry, no
 		 * tuning default.
 		 */
-		.name = "unlisted board, Raspberry Pi 4 pins",
+		.id = RPI_BOARD_UNKNOWN,
 		.freeCardPins = true,
 		.sharedIrq = true,
 		.wlOnSocPin = -1,
@@ -101,13 +90,23 @@ static const struct cywfmBoard cywfmBoards[] = {
 const struct cywfmBoard *
 cywfmBoardFind(const char *compatible)
 {
+	enum rpiBoard id = rpiBoardByCompatible(compatible);
 	size_t i;
 
 	for (i = 0; i < NUM_BOARDS - 1; i++)
-		if (compatible != NULL &&
-		    strcmp(cywfmBoards[i].compatible, compatible) == 0)
+		if (cywfmBoards[i].id == id)
 			break;
 	return (&cywfmBoards[i]);
+}
+
+/* Name for the log: the board's own, or the fallback's. */
+const char *
+cywfmBoardName(const struct cywfmBoard *board)
+{
+
+	if (board->id == RPI_BOARD_UNKNOWN)
+		return ("unlisted board, Raspberry Pi 4 pins");
+	return (rpiBoardName(board->id));
 }
 
 /*
@@ -130,13 +129,8 @@ cywfmBoardTune(int tunable, bool boardOn)
 const char *
 cywfmBoardByProduct(const char *product)
 {
-	size_t i;
 
-	for (i = 0; i < NUM_BOARDS && product != NULL; i++)
-		if (cywfmBoards[i].product != NULL &&
-		    strcmp(cywfmBoards[i].product, product) == 0)
-			return (cywfmBoards[i].compatible);
-	return (NULL);
+	return (rpiBoardCompatible(rpiBoardByProduct(product)));
 }
 
 /* The board's own firmware choice for this chip, or NULL: chip table. */

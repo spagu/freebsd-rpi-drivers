@@ -4,7 +4,7 @@
 
 | File | What it has |
 | --- | --- |
-| `rpi_board.h`, `rpi_board.c` | the list of boards, a board by its SMBIOS product name or device tree name, the revision code check for the Pi 5, the list of checked Pi 5 boot firmware releases |
+| `rpi_board.h`, `rpi_board.c` | the list of boards (Pi 2 to Pi 5, Compute Module 5, Pi 500), a board by its SMBIOS product name or device tree name, its device tree name and SMBIOS product name, the revision code check for the Pi 5, the list of checked Pi 5 boot firmware releases |
 | `rpi_detect.h`, `rpi_detect.c` | kernel side: the running board, and the SMBIOS strings |
 | `fetch-firmware.sh` | downloads and checks the firmware files of wifi and bluetooth against the driver's `tools/firmware.list`; each driver's `tools/fetch-firmware.sh` runs it |
 | `tests/check.h`, `tests/coverage.sh` | `CHECK()` for host tests and the coverage limit |
