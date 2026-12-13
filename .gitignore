@@ -1,7 +1,8 @@
 # Draft reports for the FreeBSD project, kept outside the repository
 /freebsd-reports/
 
-# Plans of the single drivers, kept outside the repository
+# Plans for later sessions, kept outside the repository
+/BACKLOG.md
 /BACKLOG_*.md
 
 # Agent worktrees and local settings
