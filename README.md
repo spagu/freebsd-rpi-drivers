@@ -1,18 +1,25 @@
-# FreeBSD drivers for the Raspberry Pi
+<h1 align="center">freebsd-rpi-drivers</h1>
 
-[![License: BSD-2-Clause](https://img.shields.io/badge/license-BSD--2--Clause-blue.svg)](LICENSE)
-[![Platform: FreeBSD 15](https://img.shields.io/badge/platform-FreeBSD%2015-red.svg)](https://www.freebsd.org/)
+<p align="center"><b>FreeBSD drivers for the Raspberry Pi</b>: Wi-Fi, Bluetooth, audio, the SoC blocks, the RP1 chip and the fan.</p>
+
+<p align="center">
+  <img alt="FreeBSD 15, arm64 and armv7" src="https://img.shields.io/badge/FreeBSD-15%20arm64%20%C2%B7%20armv7-AB2B28?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white">
+  <img alt="Raspberry Pi 5, 4, 3 B, 2 B and Zero 2 W" src="https://img.shields.io/badge/Raspberry%20Pi-5%20%C2%B7%204%20%C2%B7%203%20B%20%C2%B7%202%20B%20%C2%B7%20Zero%202%20W-C51A4A?style=flat-square&labelColor=1f2328&logo=raspberrypi&logoColor=white">
+  <img alt="Six drivers" src="https://img.shields.io/badge/drivers-6-3D7EBB?style=flat-square&labelColor=1f2328">
+  <a href="https://freebsd.tradik.com/rpi/"><img alt="Setup guides at freebsd.tradik.com" src="https://img.shields.io/badge/guides-freebsd.tradik.com-0A7EA4?style=flat-square&labelColor=1f2328"></a>
+  <a href="LICENSE"><img alt="Licence BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-6E7781?style=flat-square&labelColor=1f2328"></a>
+</p>
 
 Kernel modules for the parts of a Raspberry Pi that stock FreeBSD does not drive. Each driver is a separate module with its own manual pages, tests and releases.
 
-| Directory | What it drives | Boards |
-| --- | --- | --- |
-| [drivers/wifi](drivers/wifi) | on-board Wi-Fi (`cywfm`) | Pi 5, Pi 4, Pi 3 B, Zero 2 W |
-| [drivers/bluetooth](drivers/bluetooth) | on-board Bluetooth (`ng_h4`, `rpi5bt`) | Pi 5, Pi 4, Pi 3 B, Zero 2 W |
-| [drivers/audio](drivers/audio) | 3.5 mm jack and I2S (`vchiq`, `bcm2835_audio`, `bcm2835_pwmaudio`, `bcm2835_i2s`) | Pi 4, Pi 3 B, Pi 2 B v1.1, Zero 2 W |
-| [drivers/soc](drivers/soc) | temperature, CPU clock, watchdog, random numbers, power domains, SPI1, I2C slave | Pi 5, Pi 4, Pi 3 B, Pi 2 B v1.1, Zero 2 W |
-| [drivers/rp1](drivers/rp1) | Ethernet, GPIO, I2C, SPI, UART and PWM of the RP1 chip | Pi 5 |
-| [drivers/fan](drivers/fan) | the official fan (`rp1fan`) | Pi 5 |
+| Driver | What it drives | Boards | Setup |
+| --- | --- | --- | --- |
+| [drivers/wifi](drivers/wifi) | on-board Wi-Fi (`cywfm`) | Pi 5, Pi 4, Pi 3 B, Zero 2 W | [README](drivers/wifi/README.md) |
+| [drivers/bluetooth](drivers/bluetooth) | on-board Bluetooth (`ng_h4`, `rpi5bt`) | Pi 5, Pi 4, Pi 3 B, Zero 2 W | [README](drivers/bluetooth/README.md) |
+| [drivers/audio](drivers/audio) | 3.5 mm jack and I2S (`vchiq`, `bcm2835_audio`, `bcm2835_pwmaudio`, `bcm2835_i2s`) | Pi 4, Pi 3 B, Pi 2 B v1.1, Zero 2 W | [README](drivers/audio/README.md) |
+| [drivers/soc](drivers/soc) | temperature, CPU clock, watchdog, random numbers, power domains, SPI1, I2C slave | Pi 5, Pi 4, Pi 3 B, Pi 2 B v1.1, Zero 2 W | [README](drivers/soc/README.md) |
+| [drivers/rp1](drivers/rp1) | Ethernet, GPIO, I2C, SPI, UART and PWM of the RP1 chip | Pi 5 | [README](drivers/rp1/README.md) |
+| [drivers/fan](drivers/fan) | the official fan (`rp1fan`) | Pi 5 | [README](drivers/fan/README.md) |
 
 ## Build
 
@@ -30,9 +37,15 @@ make fan                   # build one driver
 
 Setup guides and the list of what works on which board: [freebsd.tradik.com/rpi](https://freebsd.tradik.com/rpi/).
 
+## Shared code
+
+[common/](common) holds what several drivers need: the list of boards, how the running board is found, and the checks of the Pi 5 boot firmware. Each module compiles these files in, so the modules do not depend on each other. Host test helpers are in [common/tests](common/tests). More in [docs/common.md](docs/common.md); the writing and coding rules are in [docs/STYLE.md](docs/STYLE.md).
+
 ## Releases
 
-Tags are `<driver>-<version>`, for example `soc-0.2.0`.
+All drivers share one version, and a release is one tag `v<version>` for the whole repository. The first release here is 1.0.0, above the last version of every old repository, so no package sees its version go down. The older tags (`wifi-0.22.20` and the like) stay as they are.
+
+[CHANGELOG.md](CHANGELOG.md) lists each release; the driver changelogs hold the details.
 
 ## History
 
