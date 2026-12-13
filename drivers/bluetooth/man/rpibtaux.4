@@ -1,0 +1,251 @@
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\"
+.\" Copyright (c) 2026 The freebsd-rpi-bt authors
+.\"
+.Dd December 3, 2026
+.Dt RPIBTAUX 4
+.Os
+.Sh NAME
+.Nm rpibtaux
+.Nd boot-time quirk for the mini UART that carries the Bluetooth radio
+.Sh SYNOPSIS
+In
+.Xr loader.conf 5 :
+.Bd -literal -offset indent
+rpibtaux_load="YES"
+hw.rpibtaux.mode="2"
+.Ed
+.Pp
+At run time, with the tty closed:
+.Bd -literal -offset indent
+sysctl hw.rpibtaux.quiet=1
+.Ed
+.Sh DESCRIPTION
+On a Raspberry Pi Zero 2 W or Pi 4 whose radio is moved to the mini UART
+.Pq Pa dts/rpibt-miniuart.dtso ,
+.Xr uart 4
+attaches its
+.Li uart_mu
+driver to the mini UART and turns on the receive interrupt, without touching
+the receiver itself or the baud register.
+The mini UART reads a low RX line as a stream of 0x00 characters, at
+31.25 Mbaud while its baud register still holds its reset value of 0.
+.Pp
+The
+.Nm
+module runs once, when it is loaded by
+.Xr loader 8 ,
+after the kernel has read its tunables and before
+.Xr uart 4
+attaches and interrupts are enabled.
+It prints the AUX and mini UART registers on one line and, if
+.Va hw.rpibtaux.mode
+asks for it, turns the mini UART's receiver off and empties its receive FIFO.
+The first open of the tty turns the receiver back on, since
+.Li uart_mu
+writes the control register whenever the line is set up.
+.Pp
+The module acts only when the root node of the device tree is compatible with
+.Qq brcm,bcm2837
+or
+.Qq brcm,bcm2711 ,
+both
+.Qq brcm,bcm2835-aux
+and
+.Qq brcm,bcm2835-aux-uart
+nodes exist, the mini UART node is
+.Qq okay ,
+and the mini UART is not the console
+.Po
+.Va hw.uart.console
+or
+.Va hw.fdt.console
+set, a
+.Pa /chosen
+property naming it, or the alias
+.Li serial0
+pointing at it
+.Pc .
+Otherwise it writes nothing.
+Loaded with
+.Xr kldload 8
+after boot the load event does nothing.
+.Pp
+On a Zero 2 W with
+.Pa dts/rpibt-miniuart.dtso
+the firmware leaves the mini UART's bit in
+.Li AUX_ENABLES
+clear, so mode 2 is the one that acts.
+Without the module, or with mode 0 or 1, a boot that attaches
+.Li uart_mu
+to the mini UART in that state stops after
+.Li armv8crypto0 .
+At the loader prompt, load the module with
+.Dq load /boot/modules/rpibtaux.ko ;
+.Dq enable-module rpibtaux
+prints a message but the module is not loaded for that boot.
+The overlay without the two
+.Xr loader.conf 5
+lines above stops the boot.
+.Pp
+The registers are mapped, read, written and unmapped within the load event.
+Unloading the module releases nothing and restores nothing.
+.Pp
+Closing the tty leaves the receiver on:
+.Li uart_mu
+writes the control register only when the line is set up, and keeps the
+receive interrupt enabled from attach.
+A radio without power may then hold the RX line low, and the mini UART
+turns that into a stream of 0x00 characters, one interrupt each, which
+.Xr uart 4
+throws away while the tty is closed.
+Writing 1 to
+.Va hw.rpibtaux.quiet
+turns the receiver off and empties the receive FIFO again, at any time
+after boot.
+.Xr rpibt 8
+does so before it powers the radio off when
+.Va rpibt_rx_quiet
+is set.
+The write goes through the registers of the attached
+.Xr uart 4
+unit of class
+.Qq aux-uart ,
+under its tty lock and its hardware lock, and is refused unless that unit
+exists, is not the console or another system device, and its tty is
+closed and not being opened or closed.
+The next open turns the receiver back on.
+.Sh SYSCTL VARIABLES
+.Bl -tag -width ".Va hw.rpibtaux.quiet"
+.It Va hw.rpibtaux.quiet
+Reads 0.
+Writing 0 does nothing; writing 1 turns the receiver of the closed mini
+UART off and empties its receive FIFO.
+Errors:
+.Bl -tag -width Er -compact
+.It Bq Er EINVAL
+a value other than 0 or 1;
+.It Bq Er ENXIO
+no attached
+.Li uart_mu
+unit;
+.It Bq Er EBUSY
+the unit is a system device, or its tty is open, opening, closing or
+gone.
+.El
+.El
+.Sh LOADER TUNABLES
+.Bl -tag -width ".Va hw.rpibtaux.mode"
+.It Va hw.rpibtaux.mode
+.Bl -tag -width "0" -compact
+.It 0
+Default.
+Read and print the registers, write nothing.
+.It 1
+Also turn the receiver off and empty the receive FIFO, if the mini UART
+is enabled in
+.Li AUX_ENABLES .
+With the bit clear it writes nothing.
+.It 2
+As 1, but first set the mini UART bit of
+.Li AUX_ENABLES
+if the firmware left it clear; the SPI bits are kept.
+.El
+Any other value is treated as 0.
+The value can be read back with
+.Xr sysctl 8 .
+.El
+.Sh DIAGNOSTICS
+One line at load:
+.Bd -literal -offset indent
+rpibtaux: verdict=quiet mode=1 irq=0x1/0x0 enables=0x1/0x1 ier=0x0
+    cntl=0x3/0x2 stat=0x80301/0x300 baud=0 rate=31250000
+.Ed
+.Pp
+Measured on a Zero 2 W with the overlay and mode 2:
+.Bd -literal -offset indent
+rpibtaux: verdict=enable+quiet mode=2 irq=0x0/0x0 enables=0x0/0x1
+    ier=0x0 cntl=0x0/0x2 stat=0x0/0x1034f baud=0 rate=31250000
+.Ed
+.Pp
+And at each accepted write of
+.Va hw.rpibtaux.quiet ,
+the control register before and after:
+.Bd -literal -offset indent
+rpibtaux: quiet cntl=0x3/0x2
+.Ed
+.Pp
+Pairs are the value before and after the module's writes.
+.Va baud
+is the raw baud register,
+.Va rate
+the line speed it gives at 250 MHz.
+A verdict of
+.Li late ,
+.Li board ,
+.Li nonode ,
+.Li noaux
+or
+.Li nomap
+means nothing was read;
+.Li report ,
+.Li badmode ,
+.Li disabled
+and
+.Li console
+mean the registers were read and not written;
+.Li quiet
+and
+.Li enable+quiet
+mean the module wrote them.
+.Sh SEE ALSO
+.Xr uart 4 ,
+.Xr loader.conf 5 ,
+.Xr rpibt 8 ,
+.Xr rpibtfw 8 ,
+.Xr sysctl 8
+.Pp
+.Pa docs/hardware.md ,
+section 5, and
+.Pa docs/testing.md ,
+section 2e, of the source tree.
+.Sh BUGS
+Measured on a Zero 2 W with the overlay, GENERIC kernel of 15.1-RELEASE-p7:
+the module loads and unloads 10 of 10 after boot
+.Pq verdict Li late ;
+mode 0 at the loader reads
+.Li AUX_ENABLES
+as 0 with
+.Li uart1
+disabled; mode 2 lets the boot pass with
+.Li uart1
+attached, 4 of 4 boots, and the radio answered an HCI reset after each of the last three.
+A write of
+.Va hw.rpibtaux.quiet
+was accepted and the
+.Li uart1
+interrupt count stayed flat after it; six start and stop cycles of
+.Xr rpibt 8
+with
+.Va rpibt_rx_quiet
+logged the write after each stop.
+Mode 1 was not run.
+Which half of mode 2 removes the boot stop was not separated: that the stop
+comes from
+.Li uart_mu
+attaching while the enable bit is clear is an inference.
+The radio did not pull the RX line low while off on this board:
+the
+.Li uart1
+interrupt count did not rise in 10 s.
+So
+.Va hw.rpibtaux.quiet
+is a precaution there.
+On a Pi 4 mode 2 logs the same register line at boot and
+.Xr uart 4
+attaches to the mini UART; a Pi 4 boot without the module was not tried.
+.Pp
+The receiver can be turned off only while the tty is closed.
+The write reaches the mini UART through the layout of
+.Vt struct uart_softc
+in the kernel the module is built against.

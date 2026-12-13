@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: BSD-2-Clause
+//
+// rpibt-miniuart: put the radio of a Zero 2 W or Pi 4 on the mini UART
+// (uart1, serial@7e215040: TXD1 on GPIO 32, RXD1 on 33, CTS1 on 30, RTS1
+// on 31, all alt5) and keep the PL011 (uart0) as the console on GPIO
+// 14/15. Route A of docs/hardware.md, section 5.
+//
+// The firmware's own miniuart-bt overlay does much the same, but it is
+// not on every boot partition; this one is self-contained, and bt_pins
+// (GPIO 43, the 32 kHz clock on the Zero 2 W) moves with the radio to the
+// mini UART instead of being emptied.
+//
+// Flow control: GENERIC's uart_mu does none. With it, set rpibt_rts_pin
+// (rpibt(8)): rpibtpower then takes pin 31 back as a GPIO and holds the
+// radio's CTS low itself, and CTS on pin 30 is ignored. With
+// patches/uart_dev_mu.diff (a kernel built with it, or rpibtmu(4)) set
+// rpibt_flow="YES" instead: the UART drives RTS and obeys CTS.
+//
+// FreeBSD's uart_mu derives the baud divisor from a fixed 250 MHz core
+// clock (dev/uart/uart_dev_mu.c, CPU_CLOCK), so config.txt also needs
+//     core_freq=250
+// or every speed on the mini UART is wrong.
+//
+// Compile (dtc with overlay support; -@ keeps the symbols):
+//
+//     dtc -@ -I dts -O dtb -o rpibt-miniuart.dtbo dts/rpibt-miniuart.dtso
+//
+// Install: copy the .dtbo to overlays/ of the FAT boot partition
+// (/boot/msdos/overlays/ under FreeBSD) and in config.txt replace
+//     dtoverlay=disable-bt
+// with
+//     dtoverlay=rpibt-miniuart
+//     core_freq=250
+// The radio's tty is then /dev/cuau1; the console stays on /dev/ttyu0.
+//
+// Way back: restore the dtoverlay=disable-bt line, remove the two lines
+// above, reboot.
+//
+// WARNING: on a Zero 2 W with FreeBSD 15.1 GENERIC this overlay together
+// with core_freq=250 stops the kernel right after armv8crypto0 (3 of 3
+// boots); the way back needed the SD card in another computer. Cause not
+// known (docs/testing.md, section 2b). Try it only with a listener on the
+// PL011 console started before power-on, to stop the FreeBSD loader.
+// The procedure for the next try, with set hint.uart.1.disabled=1 and the
+// rpibtaux module (receiver off until the tty is opened, rpibtaux(4)), is
+// docs/testing.md, section 2c.
+
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	/* PL011: console on GPIO 14/15, no longer the radio's UART. */
+	fragment@0 {
+		target = <&uart0>;
+		__overlay__ {
+			pinctrl-names = "default";
+			pinctrl-0 = <&uart0_gpio14>;
+			status = "okay";
+		};
+	};
+
+	/* The radio's node under the PL011: off. */
+	fragment@1 {
+		target = <&bt>;
+		__overlay__ {
+			status = "disabled";
+		};
+	};
+
+	/* Pins 30-33 are no longer muxed for the PL011. */
+	fragment@2 {
+		target = <&uart0_pins>;
+		__overlay__ {
+			brcm,pins;
+			brcm,function;
+			brcm,pull;
+		};
+	};
+
+	/* Mini UART: CTS1, RTS1, TXD1, RXD1 on 30-33 (alt5), and bt_pins. */
+	fragment@3 {
+		target = <&uart1>;
+		__overlay__ {
+			pinctrl-names = "default";
+			pinctrl-0 = <&rpibt_uart1_pins &bt_pins>;
+			status = "okay";
+		};
+	};
+
+	fragment@4 {
+		target = <&gpio>;
+		__overlay__ {
+			rpibt_uart1_pins: rpibt_uart1_pins {
+				brcm,pins = <30 31 32 33>;
+				brcm,function = <2>;	/* alt5 */
+				/* up on CTS and RX, none on RTS and TX */
+				brcm,pull = <2 0 0 2>;
+			};
+		};
+	};
+
+	/* Console selection follows serial0 (dev/uart/uart_bus_fdt.c). */
+	fragment@5 {
+		target-path = "/aliases";
+		__overlay__ {
+			serial0 = "/soc/serial@7e201000";
+			serial1 = "/soc/serial@7e215040";
+		};
+	};
+};

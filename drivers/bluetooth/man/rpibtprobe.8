@@ -1,0 +1,148 @@
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\"
+.\" Copyright (c) 2026 The freebsd-rpi-bt authors
+.\"
+.Dd December 13, 2026
+.Dt RPIBTPROBE 8
+.Os
+.Sh NAME
+.Nm rpibtprobe
+.Nd ask the Bluetooth radio four standard HCI questions over a tty
+.Sh SYNOPSIS
+.Nm
+.Fl d Ar tty
+.Op Fl s Ar speed
+.Op Fl r Ar ms
+.Op Fl v
+.Op Fl q
+.Sh DESCRIPTION
+The
+.Nm
+utility opens
+.Ar tty
+raw, 8 data bits, no parity, one stop bit, without hardware flow control,
+and sends four HCI commands, one after the other:
+.Bl -enum -compact
+.It
+HCI_Reset
+.It
+Read_Local_Version_Information
+.It
+Read_BD_ADDR
+.It
+Read_Local_Name
+.El
+.Pp
+Each answer is waited for up to 2000 ms.
+All four are asked even if one fails.
+If the first HCI_Reset gets no answer within that time it is sent a second
+time; a Reset answered with an error status is not repeated.
+Some radios do not answer the first Reset after a power-up.
+The answers are decoded:
+.Bd -literal -offset indent
+reset:      ok
+hci:        version 6 revision 0x....
+lmp:        version 6 subversion 0x....
+company:    0x....
+patch:      BCM....hcd
+address:    xx:xx:xx:xx:xx:xx
+name:       ...
+.Ed
+.Pp
+When the second try was needed the first line reads
+.Dq reset:      ok, answered on the second try .
+The
+.Li patch
+line names the patch file for the reported LMP subversion, or says that none
+is known.
+The
+.Li address
+line is flagged
+.Qq default, no address of its own
+when the address is one of the values a radio shows before it is given one.
+.Pp
+The options are:
+.Bl -tag -width ".Fl d Ar tty"
+.It Fl d Ar tty
+The tty the radio is on, for example
+.Pa /dev/cuau0 .
+Required.
+.It Fl s Ar speed
+Line speed in bit/s, 1 to 4000000.
+The default is 115200.
+.It Fl r Ar ms
+The wait after HCI_Reset, before the next question, in milliseconds, 0 to
+10000.
+The default is 100.
+.It Fl v
+Print every packet sent and received in hex on standard error.
+.It Fl q
+Print
+.Ar key Ns = Ns Ar value
+lines, one per line, instead of the prose above:
+.Li reset=ok ,
+.Li resetTries
+(1, or 2 when the first Reset was not answered),
+.Li hciVersion ,
+.Li hciRevision ,
+.Li lmpVersion ,
+.Li lmpSubversion ,
+.Li company ,
+.Li patch
+(the file name, or
+.Li none ) ,
+.Li address ,
+.Li addressDefault
+(1 or 0)
+and
+.Li name .
+A question that failed gives
+.Li reset=failed ,
+.Li version=failed ,
+.Li address=failed
+or
+.Li name=failed
+in its place; the reason goes to standard error, as without
+.Fl q .
+.El
+.Pp
+The program does not power the radio; see
+.Xr rpibtpower 8 .
+.Sh EXIT STATUS
+The
+.Nm
+utility exits 0 only if all four answers arrived.
+Otherwise it exits with the code of the first failure:
+.Dv EX_IOERR
+for a tty error,
+.Dv EX_USAGE
+for a bad argument,
+.Dv EX_UNAVAILABLE
+for a timeout,
+.Dv EX_PROTOCOL
+for a malformed answer.
+.Sh EXAMPLES
+.Bd -literal -offset indent
+rpibtpower -f /dev/gpioc0 -p 42 cycle
+rpibtprobe -d /dev/cuau0 -v
+.Ed
+.Sh SEE ALSO
+.Xr rpibt 8 ,
+.Xr rpibtfw 8 ,
+.Xr rpibtpower 8
+.Sh BUGS
+Run against a simulated radio on a pseudo-terminal, and against the real radio
+of a Zero 2 W on the mini UART: reset ok, HCI version 7, LMP subversion 0x2209,
+company 0x000f, patch file
+.Pa BCM43430A1.hcd ,
+the default address.
+On that route it got no answer until RTS (pin 31) was held low.
+On a Pi 4 on the same route: HCI 7, LMP subversion 0x6119, name
+.Li BCM4345C0 ,
+patch file
+.Pa BCM4345C0.hcd ;
+there the radio answers only HCI_Reset when RTS is already low at
+power-up, see
+.Fl L
+in
+.Xr rpibtpower 8 .

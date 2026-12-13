@@ -1,0 +1,221 @@
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\"
+.\" Copyright (c) 2026 The freebsd-rpi-bt authors
+.\"
+.Dd December 12, 2026
+.Dt RPIBTPOWER 8
+.Os
+.Sh NAME
+.Nm rpibtpower
+.Nd switch the power line of the on-board Bluetooth radio
+.Sh SYNOPSIS
+.Nm
+.Fl f Ar gpioDevice
+.Fl p Ar pin
+.Op Fl H
+.Op Fl I
+.Oo
+.Fl R Ar rtsDevice Fl r Ar rtsPin |
+.Fl t Ar rtsTty
+.Oc
+.Op Fl L
+.Op Fl w Ar ms
+.Cm on | off | cycle | status
+.Sh DESCRIPTION
+The
+.Nm
+utility drives the line that takes the radio out of reset.
+The line is active high: high is on.
+It uses
+.Xr libgpio 3
+on a GPIO controller device such as
+.Pa /dev/gpioc0 .
+.Pp
+The commands are:
+.Bl -tag -width ".Cm status"
+.It Cm on
+Hold the RTS pin low if
+.Fl r
+is given, drive the power line high, then wait the settle time (150 ms unless
+.Fl w
+says otherwise).
+With
+.Fl L
+the RTS pin is driven high instead, and low after the wait.
+.It Cm off
+Drive the power line low, then release the RTS pin (make it an input).
+The power line is left an output driven low: that is the only state
+.Nm
+treats as off.
+No command makes the power line an input.
+.It Cm cycle
+Drive the line low, wait 100 ms, then do what
+.Cm on
+does.
+.It Cm status
+Print the level of the power line, 0 or 1.
+The level is corrected for the inverted read-back of the firmware expander
+of the Raspberry Pi: when the controller is that expander,
+.Nm
+inverts the read itself (see
+.Fl I ) .
+If the pin is not configured as an output,
+.Nm
+also prints a warning on standard error and exits 1: the radio's state is
+then undefined, and
+.Cm off
+makes it defined again.
+.Cm status
+drives nothing.
+.El
+.Pp
+The options are:
+.Bl -tag -width ".Fl R Ar rtsDevice"
+.It Fl f Ar gpioDevice
+GPIO controller device of the power line.
+Required.
+.It Fl p Ar pin
+Pin number of the power line on that controller, a decimal number from 0
+to 4095.
+Required.
+.It Fl H
+Configure the pin together with a preset level.
+The firmware expander of the Pi 4 drives a pin low unless it is configured
+with a high preset.
+.It Fl I
+Always invert the level that
+.Cm status
+prints.
+The read-back of the firmware expander is the inverse of the level written.
+.Cm status
+recognises that controller without this option, by the description
+.Xr sysctl 8
+gives for it,
+.Va dev.gpio.N.%desc
+(\(lqRaspberry Pi Firmware GPIO controller\(rq) for
+.Pa /dev/gpiocN ,
+and inverts the read on its own.
+Where that description cannot be read,
+.Fl I
+decides.
+It never inverts twice, and it keeps working for scripts and
+.Xr rc.conf 5
+settings that pass it.
+.It Fl R Ar rtsDevice
+GPIO controller device of the RTS pin.
+The default is
+.Pa /dev/gpioc0 .
+.It Fl r Ar rtsPin
+A SoC pin held as an output, low, while the radio is powered.
+It asserts the radio's CTS line when the UART driver does not drive RTS.
+Without this option no RTS pin is touched.
+.It Fl t Ar rtsTty
+Drive RTS through the modem control lines of the radio's own tty instead of
+a pin, for a board whose UART block owns the RTS pad (the Pi 5).
+The tty is opened without waiting for carrier and stays open until the
+command ends.
+Closing a tty drops RTS, so with
+.Fl L
+the command waits another half second after asserting RTS before it
+returns.
+An alternative to
+.Fl r .
+.It Fl L
+Assert RTS late: hold RTS inactive while the power line rises and
+through the settle wait, then assert it.
+Needs
+.Fl r
+or
+.Fl t .
+The Pi 4's radio powered up with its CTS already asserted answers only
+HCI_Reset and vendor commands; the Pi Zero 2 W's radio needs CTS asserted
+from power-up, so it is used without this option.
+.It Fl w Ar ms
+The settle wait after the power line goes high, before
+.Cm on
+and
+.Cm cycle
+return, in milliseconds, 0 to 10000.
+The default is 150.
+The Pi 4's radio, started with
+.Fl L ,
+answered the first command in 10 of 10 power-ups at 50 ms and at 100 ms
+and in 0 of 10 at 20 ms, 10 ms and 0 ms.
+The low time of
+.Cm cycle
+stays 100 ms.
+Values outside the range are refused with a usage error before the
+controller is opened.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Cm status
+exits 1 when the power line is not an output.
+The error codes are those of
+.Xr sysexits 3 :
+.Dv EX_USAGE
+for a bad option or pin number,
+.Dv EX_OSERR
+when a controller cannot be opened,
+.Dv EX_IOERR
+when a pin cannot be configured, driven or read, or its configuration
+cannot be read.
+A failure names its stage on standard error.
+.Sh EXAMPLES
+Pi Zero 2 W, power line on SoC pin 42:
+.Bd -literal -offset indent
+rpibtpower -f /dev/gpioc0 -p 42 cycle
+.Ed
+.Pp
+Pi 4, power line on pin 0 of the firmware expander, RTS on SoC pin 31
+asserted after power-up (radio on the mini UART):
+.Bd -literal -offset indent
+rpibtpower -f /dev/gpioc1 -p 0 -H -L -R /dev/gpioc0 -r 31 cycle
+.Ed
+.Pp
+On the Pi 4 the radio is off only while that pin is an output driven low,
+as
+.Cm off
+leaves it.
+Turning the pin into an input with
+.Xr gpioctl 8
+lets the radio power up;
+.Cm status
+then warns.
+The pin is an input after boot, and the radio is in reset then; why the
+radio powers up when the pin returns to input after being driven is not
+known.
+.Sh SEE ALSO
+.Xr rc.conf 5 ,
+.Xr gpioctl 8 ,
+.Xr rpibt 8 ,
+.Xr rpibtfw 8 ,
+.Xr sysctl 8
+.Sh BUGS
+The Pi 5's power line is on a GPIO block that FreeBSD 15.1 has no driver for;
+the program cannot reach it.
+The pin numbers above are read from the device trees.
+The Pi Zero 2 W's line reads 0 with the radio in reset, and
+on, cycle and off with
+.Fl R
+and
+.Fl r
+holding pin 31 low brought the radio up there.
+On the Pi 4, line 0 of the firmware expander was driven with
+.Fl H ,
+.Fl I
+and
+.Fl L :
+the radio answered after each power-up, and
+.Cm status
+read 1 with the radio on and 0 with it off, 10 of 10 times each, with and
+without
+.Fl I .
+The expander is recognised by its
+.Va dev.gpio.N.%desc ,
+read on the Pi 4 as
+.Dq Raspberry Pi Firmware GPIO controller .
+The direction check of
+.Cm status
+has run on a board only for the case of an output; the warning for an input
+was seen once, on a pin of the SoC controller that is not an output.

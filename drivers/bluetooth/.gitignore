@@ -1,0 +1,79 @@
+# Build output
+*.o
+*.ko
+*.kld
+*.debug
+*.full
+export_syms
+machine
+opt_*.h
+*_if.h
+*_if.c
+.depend*
+/driver/@
+/driver/arm
+/driver/x86
+/driver/rpibtuart/@
+/driver/rpibtuart/arm
+/driver/rpibtuart/x86
+# The kernel shim of the rpibtuart host test has a machine/ header of its own
+!/tests/stub/uartkern/machine/
+!/tests/stub/auxk/machine/
+/driver/rpi5bt/@
+/driver/rpi5bt/arm
+/driver/rpi5bt/arm64
+/driver/rpi5bt/x86
+/driver/rpibtaux/@
+/driver/rpibtaux/arm
+/driver/rpibtaux/x86
+/driver/rpibtmu/@
+/driver/rpibtmu/arm
+/driver/rpibtmu/arm64
+/driver/rpibtmu/x86
+/driver/rpibtmu/uart_dev_mu_patched.c
+
+# The five programs built in tools/
+/tools/rpibtprobe
+/tools/rpibtfw
+/tools/rpibtpower
+/tools/rpibtattach
+/tools/rpibtatt
+tools/*.o
+
+# Host test output
+*.gcda
+*.gcno
+*.gcov
+
+# Partial downloads of tools/fetch-firmware.sh
+firmware/.*.part
+
+# Editor and OS files
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# Secrets
+.env
+*.secret
+
+# Claude Code agent worktrees
+.claude/
+
+# Work planning, kept outside the repository
+BACKLOG.md
+BACKLOG_TESTING.md
+tasks/
+
+# Diagnostic captures from the boards, kept outside the repository
+data/
+
+# Draft reports for the FreeBSD project, kept outside the repository
+freebsd-reports/
+
+# Local notes on the test boards and their consoles, kept outside the repository
+board-matrix.md
+
+# Host test build output
+/tests/build/
