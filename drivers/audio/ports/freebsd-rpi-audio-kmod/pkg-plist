@@ -1,8 +1,0 @@
-/%%KMODDIR%%/bcm2835_audio.ko
-/%%KMODDIR%%/bcm2835_i2s.ko
-/%%KMODDIR%%/bcm2835_pwmaudio.ko
-/%%KMODDIR%%/vchiq.ko
-share/man/man4/bcm2835_audio.4.gz
-share/man/man4/bcm2835_i2s.4.gz
-share/man/man4/bcm2835_pwmaudio.4.gz
-share/man/man4/vchiq.4.gz
