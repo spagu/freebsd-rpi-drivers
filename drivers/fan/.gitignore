@@ -1,0 +1,38 @@
+# Build output
+*.o
+*.ko
+*.kld
+*.debug
+*.full
+export_syms
+machine
+opt_*.h
+*_if.h
+*_if.c
+.depend*
+
+# Host test output
+*.gcda
+*.gcno
+*.gcov
+
+# Editor and OS files
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# Secrets
+.env
+*.secret
+
+# Host test programs
+tests/test_logic
+tests/test_hw
+
+# Session plan, kept locally
+BACKLOG.md
+
+# Working notes and unsent drafts, kept locally
+docs/findings.md
+docs/upstream-issues.md
