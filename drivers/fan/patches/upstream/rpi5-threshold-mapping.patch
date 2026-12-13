@@ -16,7 +16,7 @@ from temp2, speed3 from temp3. An unknown state uses speed3.
 README: level 0 is "fan stopped"; a note on how to keep the fan turning
 at all times.
 
-Refs #11. Compiled on FreeBSD 15.1, not run.
+Refs #11. Tested on a Raspberry Pi 5, FreeBSD 15.1.
 ---
  README.md |  6 +++---
  rpi5.c    | 18 +++++++++---------

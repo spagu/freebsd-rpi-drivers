@@ -24,10 +24,19 @@ rp1fanDefaults(struct rp1fanConfig *cfg)
 	static const struct rp1fanConfig defaults = {
 		.trip = { 50000, 60000, 67500, 75000 },
 		.speed = { 75, 125, 175, 250 },
-		.hyst = 5000,
+		.hyst = { 5000, 5000, 5000, 5000 },
 	};
 
 	*cfg = defaults;
+}
+
+void
+rp1fanSetHyst(struct rp1fanConfig *cfg, uint32_t hyst)
+{
+	uint32_t i;
+
+	for (i = 0; i < RP1FAN_LEVELS; i++)
+		cfg->hyst[i] = hyst;
 }
 
 bool
@@ -65,7 +74,8 @@ rp1fanNextState(const struct rp1fanConfig *cfg, uint32_t state, int32_t milliC)
 		trip = (int32_t)cfg->trip[level - 1];
 		if (milliC >= trip)
 			return (level);
-		if (state >= level && milliC >= trip - (int32_t)cfg->hyst)
+		if (state >= level &&
+		    milliC >= trip - (int32_t)cfg->hyst[level - 1])
 			return (level);
 	}
 	return (0);

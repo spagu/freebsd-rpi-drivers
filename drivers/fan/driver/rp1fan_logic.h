@@ -31,16 +31,20 @@
 
 /*
  * trip[n] is the temperature from which level n + 1 applies, speed[n]
- * the speed of that level.  A level is left again hyst below its trip.
+ * the speed of that level, hyst[n] how far below trip[n] that level is
+ * left again.
  */
 struct rp1fanConfig {
 	uint32_t	trip[RP1FAN_LEVELS];	/* milli-degrees C */
 	uint32_t	speed[RP1FAN_LEVELS];	/* 0-255 */
-	uint32_t	hyst;			/* milli-degrees C */
+	uint32_t	hyst[RP1FAN_LEVELS];	/* milli-degrees C */
 };
 
 /* The values the Raspberry Pi documentation gives for this fan. */
 void		rp1fanDefaults(struct rp1fanConfig *cfg);
+
+/* The same hysteresis for every level. */
+void		rp1fanSetHyst(struct rp1fanConfig *cfg, uint32_t hyst);
 
 /* True for the SMBIOS system product names the module knows. */
 bool		rp1fanBoardKnown(const char *product);

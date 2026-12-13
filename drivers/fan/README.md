@@ -70,10 +70,18 @@ To uninstall, run `make deinstall` and `sysrc kld_list-=rp1fan`. `make load`, `m
 | `hw.rp1fan.invalid_reads` | read | sensor readings that were not valid | |
 | `hw.rp1fan.trip0` .. `trip3` | write | threshold of level 1 .. 4, milli-°C, 0-120000 | 50000, 60000, 67500, 75000 |
 | `hw.rp1fan.speed0` .. `speed3` | write | speed of level 1 .. 4, 0-255 | 75, 125, 175, 250 |
-| `hw.rp1fan.hyst` | write | hysteresis of all levels, milli-°C, 0-20000 | 5000 |
+| `hw.rp1fan.hyst0` .. `hyst3` | write | hysteresis of level 1 .. 4, milli-°C, 0-20000 | 5000 |
+| `hw.rp1fan.hyst` | write | sets `hyst0` .. `hyst3` to one value; reads as `hyst0` | 5000 |
 | `hw.rp1fan.manual` | write | fixed speed 0-255, or -1 to follow the temperature | -1 |
 
 Values outside the ranges are refused. To keep the fan turning at all times, set `trip0` to 0. Settings that should survive a restart go into `/etc/sysctl.conf`, for example `hw.rp1fan.trip0=45000`; they are applied at boot once `kld_list` has loaded the module.
+
+A level is left once the temperature is more than its hysteresis below its threshold. A wide `hyst0` keeps the fan from starting and stopping around 50 °C, and a narrow `hyst3` lets it slow down sooner after a peak. In `/etc/sysctl.conf`, `hyst` goes above the single levels, because it overwrites them:
+
+```
+hw.rp1fan.hyst=3000
+hw.rp1fan.hyst0=8000
+```
 
 A manual speed wins over everything, a missing sensor reading included; set it back to -1 after use.
 
@@ -104,9 +112,11 @@ On the board, FreeBSD 15.1-RELEASE-p7, 2026-12-13:
 | `make install` | builds with the kernel's `-Werror`, no warnings; module in `/boot/modules` |
 | `kldload` | `rp1fan: RP1 at 0x1f00000000, 46.8 C, level 0, speed 0` |
 | `hw.rp1fan.manual` = 255, 125, 75, 0 | `hw.rp1fan.rpm` = 10063, 6291, 3761, 0 |
-| values out of range for `manual`, `speed0`, `speed3`, `trip0`, `trip3`, `hyst` | refused, `Invalid argument` |
+| values out of range for `manual`, `speed0`, `speed3`, `trip0`, `trip3`, `hyst`, `hyst0` .. `hyst3` | refused, `Invalid argument` |
 | `trip0` set below the temperature | level 1, speed 75, 3425 RPM |
-| `trip0` set 2 °C above the temperature | level 1 stays with `hyst` 5000, level 0 with `hyst` 500 |
+| all thresholds set 3 °C above the temperature at level 4, `hyst` 6000 | level 4 stays |
+| then `hyst3`, `hyst2`, `hyst1`, `hyst0` set to 200 in turn | level 3, 2, 1, 0 |
+| `hyst` = 3000 | `hyst0` .. `hyst3` = 3000 |
 | `kldunload` | `rp1fan: unloaded, fan left at full speed` |
 | unload and load again | 10 of 10 |
 | restart with `kld_list` and `trip0` in `/etc/sysctl.conf` | module loaded, `trip0` applied |
@@ -122,7 +132,7 @@ On the board, FreeBSD 15.1-RELEASE-p7, 2026-12-13:
 
 ## Patches for aphor/FreeBSD15-RPi5-modules
 
-That repository has two fan modules of its own, `bcm2712` and `rpi5`. Three fixes for them are kept here as patch files, one commit each on top of its commit `ecacf2b`. They compile on FreeBSD 15.1; nobody has loaded the patched modules.
+That repository has two fan modules of its own, `bcm2712` and `rpi5`. Three fixes for them are kept here as patch files, one commit each on top of its commit `ecacf2b`. They are tested on a Raspberry Pi 5 under FreeBSD 15.1, except for an actual invalid sensor reading.
 
 | Patch | What it changes |
 |---|---|

@@ -17,7 +17,7 @@ first reading at load instead of one second later.
 rpi5: on an error from bcm2712_read_cpu_temp() go to the top level and
 log the change once, in both directions.
 
-Compiled on FreeBSD 15.1, not run.
+Loaded on a Raspberry Pi 5, FreeBSD 15.1; an invalid reading did not occur.
 ---
  bcm2712.c     | 30 +++++++++++++++++++++++++++---
  bcm2712_var.h |  2 ++

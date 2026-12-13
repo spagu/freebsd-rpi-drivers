@@ -63,7 +63,8 @@ testState(void)
 	rp1fanDefaults(&cfg);
 	CHECK(cfg.trip[0] == 50000 && cfg.trip[3] == 75000);
 	CHECK(cfg.speed[0] == 75 && cfg.speed[3] == 250);
-	CHECK(cfg.hyst == 5000);
+	CHECK(cfg.hyst[0] == 5000 && cfg.hyst[1] == 5000);
+	CHECK(cfg.hyst[2] == 5000 && cfg.hyst[3] == 5000);
 
 	/* Rising: a level starts exactly at its trip. */
 	CHECK(rp1fanNextState(&cfg, 0, 49999) == 0);
@@ -87,7 +88,7 @@ testState(void)
 
 	/* Below zero, and a hysteresis larger than the trip. */
 	cfg.trip[0] = 1000;
-	cfg.hyst = 5000;
+	cfg.hyst[0] = 5000;
 	CHECK(rp1fanNextState(&cfg, 0, -3000) == 0);
 	CHECK(rp1fanNextState(&cfg, 1, -3000) == 1);
 	CHECK(rp1fanNextState(&cfg, 1, -4001) == 0);
@@ -96,6 +97,48 @@ testState(void)
 	rp1fanDefaults(&cfg);
 	cfg.trip[3] = 40000;
 	CHECK(rp1fanNextState(&cfg, 0, 41000) == 4);
+}
+
+static void
+testHyst(void)
+{
+	struct rp1fanConfig cfg;
+
+	/* One value for every level, and nothing else changes. */
+	rp1fanDefaults(&cfg);
+	rp1fanSetHyst(&cfg, 3000);
+	CHECK(cfg.hyst[0] == 3000 && cfg.hyst[1] == 3000);
+	CHECK(cfg.hyst[2] == 3000 && cfg.hyst[3] == 3000);
+	CHECK(cfg.trip[0] == 50000 && cfg.trip[3] == 75000);
+	CHECK(cfg.speed[0] == 75 && cfg.speed[3] == 250);
+
+	/* Wide at the bottom, narrow at the top. */
+	cfg.hyst[0] = 8000;
+	cfg.hyst[1] = 4000;
+	cfg.hyst[2] = 1000;
+	cfg.hyst[3] = 0;
+	CHECK(rp1fanNextState(&cfg, 4, 75000) == 4);
+	CHECK(rp1fanNextState(&cfg, 4, 74999) == 3);
+	CHECK(rp1fanNextState(&cfg, 3, 66500) == 3);
+	CHECK(rp1fanNextState(&cfg, 3, 66499) == 2);
+	CHECK(rp1fanNextState(&cfg, 2, 56000) == 2);
+	CHECK(rp1fanNextState(&cfg, 2, 55999) == 1);
+	CHECK(rp1fanNextState(&cfg, 1, 42000) == 1);
+	CHECK(rp1fanNextState(&cfg, 1, 41999) == 0);
+
+	/* Rising is not affected. */
+	CHECK(rp1fanNextState(&cfg, 0, 49999) == 0);
+	CHECK(rp1fanNextState(&cfg, 3, 74999) == 3);
+
+	/* A band that reaches below the trips of the levels under it. */
+	cfg.hyst[3] = 20000;
+	CHECK(rp1fanNextState(&cfg, 4, 55000) == 4);
+	CHECK(rp1fanNextState(&cfg, 3, 55000) == 1);
+
+	/* Left, it falls to the level whose own band still holds. */
+	CHECK(rp1fanNextState(&cfg, 4, 54999) == 1);
+	cfg.hyst[2] = 15000;
+	CHECK(rp1fanNextState(&cfg, 4, 54999) == 3);
 }
 
 static void
@@ -131,6 +174,7 @@ main(void)
 	testBoard();
 	testTemp();
 	testState();
+	testHyst();
 	testSpeed();
 	return (CHECK_DONE("test_logic"));
 }

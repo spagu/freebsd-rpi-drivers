@@ -46,6 +46,33 @@ rp1fanSysctlWord(SYSCTL_HANDLER_ARGS)
 	return (0);
 }
 
+/*
+ * hw.rp1fan.hyst: a write sets every level at once, a read gives the
+ * value of level 1.  hyst0..hyst3 are the levels one by one.
+ */
+static int
+rp1fanSysctlHystAll(SYSCTL_HANDLER_ARGS)
+{
+	struct rp1fanSoftc *sc = &rp1fan;
+	uint32_t value;
+	int error;
+
+	mtx_lock(&sc->mtx);
+	value = sc->cfg.hyst[0];
+	mtx_unlock(&sc->mtx);
+
+	error = sysctl_handle_int(oidp, &value, 0, req);
+	if (error != 0 || req->newptr == NULL)
+		return (error);
+	if (value > RP1FAN_HYST_MAX)
+		return (EINVAL);
+
+	mtx_lock(&sc->mtx);
+	rp1fanSetHyst(&sc->cfg, value);
+	mtx_unlock(&sc->mtx);
+	return (0);
+}
+
 /* hw.rp1fan.manual: -1 follows the sensor, 0-255 is a fixed speed. */
 static int
 rp1fanSysctlManual(SYSCTL_HANDLER_ARGS)
@@ -128,6 +155,10 @@ rp1fanSysctlAttach(struct rp1fanSoftc *sc)
 	    "manual", CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_MPSAFE, NULL, 0,
 	    rp1fanSysctlManual, "I",
 	    "Fixed speed 0-255, or -1 to follow the temperature");
+	SYSCTL_ADD_PROC(&sc->sysctlCtx, SYSCTL_CHILDREN(node), OID_AUTO,
+	    "hyst", CTLTYPE_UINT | CTLFLAG_RW | CTLFLAG_MPSAFE, NULL, 0,
+	    rp1fanSysctlHystAll, "IU",
+	    "Sets the hysteresis of all levels (milli-degrees C)");
 
 	RP1FAN_ADD_WORD(sc, node, "state", CTLFLAG_RD, &sc->state, 0,
 	    "Level in effect (0 = stopped)");
@@ -137,8 +168,6 @@ rp1fanSysctlAttach(struct rp1fanSoftc *sc)
 	    "1 if the last sensor reading was valid");
 	RP1FAN_ADD_WORD(sc, node, "invalid_reads", CTLFLAG_RD,
 	    &sc->invalidReads, 0, "Sensor readings that were not valid");
-	RP1FAN_ADD_WORD(sc, node, "hyst", CTLFLAG_RW, &sc->cfg.hyst,
-	    RP1FAN_HYST_MAX, "Hysteresis of all levels (milli-degrees C)");
 
 	for (i = 0; i < RP1FAN_LEVELS; i++) {
 		snprintf(name, sizeof(name), "trip%d", i);
@@ -147,6 +176,9 @@ rp1fanSysctlAttach(struct rp1fanSoftc *sc)
 		snprintf(name, sizeof(name), "speed%d", i);
 		RP1FAN_ADD_WORD(sc, node, name, CTLFLAG_RW, &sc->cfg.speed[i],
 		    RP1FAN_SPEED_MAX, "Level speed (0-255)");
+		snprintf(name, sizeof(name), "hyst%d", i);
+		RP1FAN_ADD_WORD(sc, node, name, CTLFLAG_RW, &sc->cfg.hyst[i],
+		    RP1FAN_HYST_MAX, "Level hysteresis (milli-degrees C)");
 	}
 }
 

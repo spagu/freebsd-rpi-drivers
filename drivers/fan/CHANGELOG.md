@@ -10,9 +10,10 @@ Tested on a Raspberry Pi 5 Model B under FreeBSD 15.0-RELEASE (2026-11-29) and 1
 
 ### Added
 
+- `hw.rp1fan.hyst0` to `hyst3`: a hysteresis for each level. `hw.rp1fan.hyst` still works and sets all four; the defaults stay at 5000 ([#1](https://github.com/spagu/freebsd-rpi-fan/issues/1)).
 - `make install` and `make deinstall`: copy `rp1fan.ko` to `/boot/modules` (`DESTDIR`, `MODDIR` overridable) and refresh `kldxref`; README shows sysctl lines for `/etc/sysctl.conf`.
 - `rp1fan`, a kernel module for the Raspberry Pi 5 fan: SoC temperature once a second, four levels with hysteresis, fan stopped below the first threshold, full speed without a valid sensor reading and after unload, a check of the board and of the RP1 chip before any register is written, `hw.rp1fan` sysctl tree with range checks.
 - Host tests for the logic and the register sequences, 100% line and branch coverage; `make coverage` fails below that.
 - `docs/fan-connector.svg`: where the fan plugs in.
-- `patches/upstream/`: three patches for the fan modules of `aphor/FreeBSD15-RPi5-modules` (sysctl range checks, invalid sensor reading, threshold mapping); they compile on 15.1, not loaded.
+- `patches/upstream/`: three patches for the fan modules of `aphor/FreeBSD15-RPi5-modules` (sysctl range checks, invalid sensor reading, threshold mapping); tested on 15.1, except for an actual invalid sensor reading.
 - `Makefile`, `LICENSE` (BSD-2-Clause), `README.md`, `.gitignore`.

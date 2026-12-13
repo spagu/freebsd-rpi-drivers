@@ -13,7 +13,7 @@ Register the nodes with SYSCTL_ADD_PROC and the existing handlers.
 cpu_temp and current_state now go through their handlers as well.
 Drop the unused prototype rpi5_find_pwm_device().
 
-Compiled on FreeBSD 15.1, not run.
+Tested on a Raspberry Pi 5, FreeBSD 15.1.
 ---
  rpi5.c | 99 +++++++++++++++++++++++++++++++++-------------------------
  1 file changed, 56 insertions(+), 43 deletions(-)
