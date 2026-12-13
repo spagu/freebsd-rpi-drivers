@@ -1,0 +1,79 @@
+.\"-
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\"
+.\" Copyright (c) 2026 spagu
+.\"
+.Dd December 11, 2026
+.Dt RP1UART 4
+.Os
+.Sh NAME
+.Nm rp1uart
+.Nd UARTs of the RP1 chip, Raspberry Pi 5
+.Sh SYNOPSIS
+To load the driver as a module at boot time, place the following line in
+.Xr loader.conf 5 :
+.Bd -literal -offset indent
+rp1uart_load="YES"
+.Ed
+.Sh DESCRIPTION
+The
+.Nm
+driver attaches to the
+.Sy uart
+children of
+.Xr rp1 4
+and gives them to
+.Xr uart 4 ,
+which drives the six ARM PL011 UARTs of RP1 with its own PL011 class.
+Each UART appears as a
+.Xr uart 4
+device with a
+.Pa /dev/ttyuN
+and a
+.Pa /dev/cuauN
+node.
+The unit number
+.Va N
+follows attach order and is not the RP1 instance; the device description,
+.Dq RP1 UART<n> (PL011) ,
+names the instance.
+.Pp
+The baud clock is the rate of RP1's
+.Dv clk_uart
+as
+.Xr rp1 4
+reports it: 50 MHz on the Raspberry Pi 5, generator 4 of the clock block.
+When
+.Xr rp1 4
+cannot say, or says a rate above 536870911 Hz,
+the driver assumes 48 MHz and prints a line to that effect;
+.Va dev.uart.N.rclk
+shows the value in use.
+.Pp
+The interrupt of the UART is a vector of
+.Xr rp1 4 .
+When it cannot be set up,
+.Xr uart 4
+polls the port.
+.Pp
+The driver never attaches to a UART that is a system console or debug
+port.
+The console of the Raspberry Pi 5 under UEFI is a UART of the BCM2712, not
+of RP1.
+.Pp
+The pins are not configured by this driver: their UART function must be
+selected by other means before the port carries data.
+UART0 is on GPIO14 (transmit) and GPIO15 (receive), header pins 8 and 10.
+.Sh SEE ALSO
+.Xr rp1 4 ,
+.Xr rp1gpio 4 ,
+.Xr uart 4
+.Sh HISTORY
+The
+.Nm
+driver first appeared in version 0.1.0 of the rp1 drivers.
+.Sh BUGS
+The PL011 peripheral identifier reads as part number 0x011, revision 3 in
+PeriphID2; that revision 3 is r1p5 has not been checked.
+Board results, including a loop-back at 115200 baud, are in
+.Pa docs/uart.md .

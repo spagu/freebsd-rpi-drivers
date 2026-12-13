@@ -1,0 +1,188 @@
+.\"-
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\"
+.\" Copyright (c) 2026 spagu
+.\"
+.Dd December 11, 2026
+.Dt RP1ETH 4
+.Os
+.Sh NAME
+.Nm rp1eth
+.Nd Ethernet MAC of the RP1 chip, Raspberry Pi 5, through cgem
+.Sh SYNOPSIS
+To load the driver as a module at boot time, place the following line in
+.Xr loader.conf 5 :
+.Bd -literal -offset indent
+rp1gpio_load="YES"
+rp1eth_load="YES"
+.Ed
+.Pp
+.Nm
+depends on
+.Xr rp1gpio 4
+for the PHY reset line.
+.Sh DESCRIPTION
+The
+.Nm
+module lets the kernel's
+.Xr cgem 4
+driver run RP1's Cadence GEM_GXL Ethernet MAC.
+It registers on the
+.Sy cgem
+child of
+.Xr rp1 4
+a driver class that inherits every method of
+.Xr cgem 4
+and wraps its attach and detach.
+On the Raspberry Pi 5 the PHY is a Broadcom BCM54213PE at MDIO address 1,
+driven by
+.Xr brgphy 4 .
+Its reset line is RP1 GPIO32, active low, which the firmware leaves
+undriven and pulled down; before the attach of
+.Xr cgem 4
+.Nm
+drives it low and then high through
+.Xr rp1gpio 4 ,
+and after detach low again.
+The interface is
+.Sy cgem0 ;
+the PHY attaches through
+.Xr miibus 4 .
+.Pp
+.Xr cgem 4
+probes only through an Open Firmware node.
+For the length of its attach
+.Nm
+installs a one-node device tree as the Open Firmware tree and lends
+.Xr rp1 4
+a device information record for the child; right after the attach it
+takes both back and restores the previous state: no tree, or the
+loader's tree.
+The node has no clocks;
+.Xr cgem 4
+reports that it could not retrieve
+.Va pclk
+and
+.Va hclk
+and carries on.
+.Pp
+At attach the module prints the Ethernet wrapper registers as found and
+then makes sure the packet memories are powered, the RGMII transmit clock
+runs and the MAC interrupt is enabled in the wrapper.
+Detach puts back every bit it changed.
+.Pp
+The MAC address is the one found in the MAC's address registers, else a
+random one chosen by
+.Xr cgem 4 .
+The Raspberry Pi 5 firmware sets none; give one with the loader tunable
+.Va hw.rp1eth.ether ,
+let the driver ask the firmware with
+.Va hw.rp1eth.mailbox
+(both below), or set one with
+.Xr ifconfig 8
+.Cm ether .
+.Sh LOADER TUNABLES
+.Bl -tag -width indent
+.It Va hw.rp1eth.phy_mode
+PHY connection type written into the node:
+.Dq rgmii ,
+.Dq rgmii-id
+(default),
+.Dq rgmii-rxid
+or
+.Dq rgmii-txid .
+.It Va hw.rp1eth.txclkdelay
+Transmit clock delay of the wrapper: \-1 leaves it as found (default),
+0 turns it off, 1 on.
+.It Va hw.rp1eth.ether
+The station address given to
+.Xr cgem 4 ,
+as
+.Dq xx:xx:xx:xx:xx:xx .
+The firmware of the Raspberry Pi 5 hands the operating system no MAC
+address, so without this tunable
+.Xr cgem 4
+picks a random address at the first attach after boot.
+A malformed, all-zero or multicast value is ignored with a console
+message.
+Set it in
+.Xr loader.conf 5 ,
+or with
+.Xr kenv 1
+before
+.Xr kldload 8 .
+Detach puts back the address registers as found.
+.It Va hw.rp1eth.mailbox
+Set to 1 to ask the VideoCore firmware mailbox for the board's MAC
+address at attach when
+.Va hw.rp1eth.ether
+is unset or invalid.
+The address goes into the MAC's address registers before
+.Xr cgem 4
+attaches and the old pair is put back at detach.
+The request is made only on a
+.Dq Raspberry Pi 5 Model B
+(SMBIOS product) and only while no other mailbox client (rpifreq or
+mbox) is attached; otherwise, and on any error, a console line says why
+and
+.Xr cgem 4
+picks the address as without the tunable.
+Default 0 (off).
+Measured on a Pi 5: the board's address, the same on every load.
+.El
+.Sh DIAGNOSTICS
+.Bl -diag
+.It "kernel has KASSERT support; OF_init() after boot would assert, not attaching"
+The kernel was built with assertions; installing a device tree after
+boot is not allowed there.
+.It "a device tree is in use that cannot be put back, not attaching"
+A tree is installed but the loader passed none that could be restored.
+.It "no PHY answered on MDIO; is it out of reset (GPIO32 high)? see docs/ethernet.md"
+.Xr cgem 4
+attached without a PHY: the interface has no media and no link state.
+.It "rp1gpio not attached: PHY left in reset"
+.It "PHY reset GPIO%d not driven (%d)"
+The PHY reset line could not be driven through
+.Xr rp1gpio 4 ;
+the attach goes on without a PHY.
+.It "rp1eth: cgem(4) is not in this kernel"
+The kernel lacks
+.Xr cgem 4 ;
+the module loads but does not attach.
+.El
+.Sh SEE ALSO
+.Xr brgphy 4 ,
+.Xr cgem 4 ,
+.Xr miibus 4 ,
+.Xr rp1 4 ,
+.Xr rp1gpio 4 ,
+.Xr devctl 8 ,
+.Xr ifconfig 8
+.Sh CAVEATS
+A PHY driver module loaded after
+.Sy cgem0
+attached sees no device tree node; detach and attach
+.Sy cgem0
+with
+.Xr devctl 8
+to give it one.
+.Pp
+Nothing before the operating system sets a MAC address; the first attach
+after boot picks a random one unless
+.Va hw.rp1eth.ether
+or
+.Va hw.rp1eth.mailbox
+is set.
+Which side adds the RGMII delays, and which RP1 clocks feed the MAC, have
+not been checked; the defaults carry 1000BASE-T traffic.
+.Sh BUGS
+The module relies on calling
+.Fn OF_init
+after boot, which the kernel's object system asserts against in kernels
+with
+.Cd options INVARIANTS ;
+it refuses to attach there.
+The clean solution is a front-end split of
+.Xr cgem 4
+in
+.Fx .
