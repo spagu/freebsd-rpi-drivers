@@ -40,6 +40,7 @@
 
 #include <dev/ofw/ofw_bus.h>
 
+#include "rpi_detect.h"
 #include "rp1eth_mbox.h"
 #include "rp1eth_var.h"
 
@@ -77,16 +78,10 @@ rp1ethMboxClientAttached(const char *name)
 static bool
 rp1ethMboxAllowed(device_t dev)
 {
-	char *product;
-	bool ok;
 
-	product = kern_getenv("smbios.system.product");
-	ok = rp1ethMboxBoardOk(product);
-	if (product != NULL)
-		freeenv(product);
-	if (!ok) {
+	if (rpiBoardDetect() != RPI_BOARD_PI5) {
 		device_printf(dev, "hw.rp1eth.mailbox: not a \"%s\"\n",
-		    RP1ETH_MBOX_PRODUCT);
+		    rpiBoardName(RPI_BOARD_PI5));
 		return (false);
 	}
 	if (rp1ethMboxClientAttached("rpifreq") ||

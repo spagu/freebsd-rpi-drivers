@@ -45,7 +45,6 @@
 
 #include "rp1eth_logic.h"
 
-#define	RP1ETH_MBOX_PRODUCT	"Raspberry Pi 5 Model B"
 #define	RP1ETH_MBOX_BASE	0x107c013880UL
 #define	RP1ETH_MBOX_DMA_SIZE	0x40000000UL	/* CPU 0 .. 1 GiB - 1 */
 #define	RP1ETH_MBOX_DMA_BUS	0xc0000000UL	/* bus address of CPU 0 */
@@ -70,9 +69,6 @@
 	(RP1ETH_MBOX_HDR_WORDS + RP1ETH_MBOX_VAL_WORDS + 1)
 #define	RP1ETH_MBOX_MSG_BYTES	(RP1ETH_MBOX_MSG_WORDS * 4)
 #define	RP1ETH_MBOX_ALIGN	16
-
-/* True only for the board whose mailbox facts were measured. */
-bool	rp1ethMboxBoardOk(const char *product);
 
 /*
  * The bus address the firmware is given for the `len` bytes at CPU

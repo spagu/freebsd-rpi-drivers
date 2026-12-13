@@ -21,13 +21,6 @@
 #include "rp1eth_mbox.h"
 
 bool
-rp1ethMboxBoardOk(const char *product)
-{
-
-	return (product != NULL && strcmp(product, RP1ETH_MBOX_PRODUCT) == 0);
-}
-
-bool
 rp1ethMboxBusAddr(uint64_t phys, uint64_t len, uint32_t *bus)
 {
 

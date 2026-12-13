@@ -113,18 +113,6 @@ testCall(void)
 }
 
 static void
-testBoard(void)
-{
-
-	CHECK(rp1ethMboxBoardOk("Raspberry Pi 5 Model B"));
-	CHECK(!rp1ethMboxBoardOk(NULL));
-	CHECK(!rp1ethMboxBoardOk(""));
-	CHECK(!rp1ethMboxBoardOk("Raspberry Pi 4 Model B"));
-	CHECK(!rp1ethMboxBoardOk("Raspberry Pi 5 Model B Rev 1.0"));
-	CHECK(!rp1ethMboxBoardOk("Raspberry Pi 5"));
-}
-
-static void
 testBusAddr(void)
 {
 	uint32_t bus;
@@ -251,7 +239,6 @@ testMbox(void)
 {
 
 	testCall();
-	testBoard();
 	testBusAddr();
 	testRequest();
 	testReply();
