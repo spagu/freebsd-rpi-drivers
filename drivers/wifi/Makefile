@@ -54,10 +54,10 @@ coverage:
 	cd tests && $(MAKE) coverage
 
 firmware:
-	tools/fetch-firmware.sh
+	sh ../../common/fetch-firmware.sh wifi
 
 install-firmware:
-	tools/fetch-firmware.sh -i
+	sh ../../common/fetch-firmware.sh wifi -i
 
 module:
 	cd driver && $(MAKE)
