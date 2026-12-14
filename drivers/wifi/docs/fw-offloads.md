@@ -6,7 +6,6 @@ What the chip's firmware can do on its own while the host sleeps or is busy, wha
 
 | Mark | Meaning |
 | --- | --- |
-| **[L]** | Linux `drivers/net/wireless/broadcom/brcm80211/brcmfmac` (`torvalds/linux` master): `core.c`, `cfg80211.c`, `pno.c`, `pno.h`, `fwil_types.h`, `feature.c`, `feature.h`, `fweh.h`; `Documentation/devicetree/bindings/net/wireless/brcm,bcm4329-fmac.yaml` |
 | **[O]** | OpenBSD `sys/dev/ic/bwfm.c`, `bwfmreg.h` (master) |
 | **[H]** | the public Infineon Wi-Fi host driver header `whd_wlioctl.h` (`WHD/COMPONENT_WIFI6/src/include`, master, written for newer firmware than 7.45): names and layouts only, every one also **[U]** for 7.45 |
 | **[F]** | FreeBSD 15.1-RELEASE sources, `sys/`, and `contrib/wpa/src/drivers/driver_bsd.c` of `releng/15.1`; file and line given |
@@ -34,9 +33,9 @@ The images are RAM patches over ROM code (`-roml`), so a missing word proves not
 
 ### Firmware side
 
-- `arp_ol` takes mode bits: 1 agent, 2 snoop, 4 host auto reply, 8 peer auto reply (`BRCMF_ARP_OL_*` in `fwil_types.h`) **[L]**, the same values as `ARP_OL_*` **[H]**. `arpoe` switches the engine on or off. Linux sets `arp_ol` = agent | peer auto reply (9), then `arpoe` 1; if `arp_ol` fails it takes the feature as absent (`brcmf_configure_arp_nd_offload()`, `core.c`) **[L]**. `ndoe` switches neighbour discovery offload, in the same function **[L]**.
-- Host table: `arp_hostip` with one IPv4 address (4 bytes, network order) adds it, `arp_hostip_clear` with no value empties the table; a read of `arp_hostip` returns up to 8 addresses (`ARPOL_MAX_ENTRIES`, `brcmf_inetaddr_changed()`) **[L]**. IPv6: `nd_hostip_clear`, then `nd_hostip` with each 16-byte address (`_brcmf_update_ndtable()`), at most 8 (`NDOL_MAX_ENTRIES`) **[L]**. Further names: `arp_version`, `arp_peerage`, `arp_table_clear`, `arp_stats`, `arp_stats_clear` **[H]**; Linux reads `arp_version` and on version 1 sends the table to interface 0 only **[L]**.
-- When: Linux switches the offloads on in the default configuration of the interface (`brcmf_config_dongle()`, `cfg80211.c`), off while an access point runs (`brcmf_cfg80211_start_ap()`) and on again at its stop; also off in promiscuous mode (`core.c`, after `SET_PROMISC`) **[L]**. OpenBSD sets `arp_ol`, `arpoe`, `ndoe` to 0 at every init and never on (`bwfm_init()`) **[O]**. `cywfm` sets the three to 0 at an access point start and restores the values read before the first start at the stop (`driver/cywfm_wlapcfg.c`) **[R]**; the station offloads are switched off before that read and on again after the stop (below).
+- `arp_ol` takes mode bits: 1 agent, 2 snoop, 4 host auto reply, 8 peer auto reply (`ARP_OL_*`) **[H]**. `arpoe` switches the engine on or off, `ndoe` neighbour discovery offload. `arp_ol` 9 (agent and peer auto reply) with `arpoe` 1, and `ndoe` 1 on the 43430, work on the boards (section 7) **[R]**.
+- Host table: `arp_hostip` with one IPv4 address (4 bytes, network order) adds it, `arp_hostip_clear` with no value empties the table; a read of `arp_hostip` lists the table. IPv6: `nd_hostip_clear`, then `nd_hostip` with each 16-byte address. Both work on the boards (section 7) **[R]**. A limit of 8 addresses per table is **[U]** (probe P2 with nine aliases). Further names: `arp_version`, `arp_peerage`, `arp_table_clear`, `arp_stats`, `arp_stats_clear` **[H]**.
+- When: OpenBSD sets `arp_ol`, `arpoe`, `ndoe` to 0 at every init and never on (`bwfm_init()`) **[O]**. `cywfm` sets the three to 0 at an access point start and restores the values read before the first start at the stop (`driver/cywfm_wlapcfg.c`) **[R]**; the station offloads are switched off before that read and on again after the stop (below).
 - No event: the firmware answers ARP requests and neighbour solicitations for the listed addresses without telling the host.
 
 ### FreeBSD side
@@ -59,9 +58,9 @@ The table is always rewritten whole (KIS; at most 9 commands). More than 8 addre
 
 **A firmware without ND offload.** The first "unsupported" answer (firmware status -23, errno `EOPNOTSUPP`) to a step of the ND plan marks ND offload absent for the rest of the load: `cywfmWlOflNdAbsent()` (`driver/cywfm_wlofl.c`, host test in `tests/test_wlofl.c`) decides, `cywfmOflRun()` (`driver/cywfm_offloadfw.c`) logs one line (`offload: nd: step N (name) answered unsupported, this firmware has no ND offload, none is sent again`), sets the read-only `hw.cywfm.offload_nd_absent` to 1 and does not count it in `offload_errors`; the table function then sends no ND step, neither at an address change nor at the leave. `ndoe` 1, accepted before the refused `nd_hostip_clear`, is left as it is (sending `ndoe` 0 would be another ND step). The state resets at module load only. Every other error, and any "unsupported" answer to an ARP, packet filter or keep-alive step, stays a counted error: this document names only ND as lacking on the CYWFM chips, keep-alive on the CYW43455 is uncertain, and it was accepted. The control path is not changed: the one probe still counts once in `ctl_fw_errors` per load. **[R]** Pi 5 (CYW43455, 7.45.286): `nd_hostip_clear` answers -23; Zero 2 W (43430 family): ND offload works, the table follows the address events. The rule ran on the Pi 4, the Pi 5 and the Zero 2 W (section 7).
 
-**Beside an access point.** `arp_ol`, `arpoe` and `ndoe` have one owner at a time. From an access point's BSS start (on either interface) to the end of its stop they belong to the access point plans; otherwise to the offload task. At the start, before `cywfmApSaveRead()` reads the values the stop writes back, `cywfmOffloadAp()` runs the task and waits for it: the gate is closed, so whatever the module had on goes off with the plans of the last table row (and the packet filter and keep-alive with it, as at a leave). The values the stop restores are therefore never the module's own. At the end of the stop the task is queued again; with the station still in RUN it sends the "on" plans. Linux does the same hand-over (`brcmf_cfg80211_start_ap()`, `brcmf_cfg80211_stop_ap()`) **[L]**. Compiled, never run.
+**Beside an access point.** `arp_ol`, `arpoe` and `ndoe` have one owner at a time. From an access point's BSS start (on either interface) to the end of its stop they belong to the access point plans; otherwise to the offload task. At the start, before `cywfmApSaveRead()` reads the values the stop writes back, `cywfmOffloadAp()` runs the task and waits for it: the gate is closed, so whatever the module had on goes off with the plans of the last table row (and the packet filter and keep-alive with it, as at a leave). The values the stop restores are therefore never the module's own. At the end of the stop the task is queued again; with the station still in RUN it sends the "on" plans. Compiled, never run.
 
-**Promiscuous mode.** The driver sets `ic_update_promisc`, which only queues the task; the task reads `IFF_PROMISC` of the station interface and closes the gate while it is set (the host wants every frame, the packet filter would drop some), as Linux switches the offloads off after `SET_PROMISC` **[L]**. As far as known from net80211 (not checked against the 15.1 source **[U]**), a member of a bridge reaches `ic_update_promisc` only with `IFF_PPROMISC`; the task reads the interface flag either way, at its next run. Side effect with defaults: net80211's own callback printed "need promiscuous mode update callback" at each switch; that line is gone.
+**Promiscuous mode.** The driver sets `ic_update_promisc`, which only queues the task; the task reads `IFF_PROMISC` of the station interface and closes the gate while it is set (the host wants every frame, the packet filter would drop some). As far as known from net80211 (not checked against the 15.1 source **[U]**), a member of a bridge reaches `ic_update_promisc` only with `IFF_PPROMISC`; the task reads the interface flag either way, at its next run. Side effect with defaults: net80211's own callback printed "need promiscuous mode update callback" at each switch; that line is gone.
 
 Gain: with power save on, an ARP request or a neighbour solicitation for the board no longer wakes the host and the bus. Without power save the gain is the host's own reply.
 
@@ -69,7 +68,7 @@ Gain: with power save on, an ARP request or a neighbour solicitation for the boa
 
 ### Firmware side
 
-- `pkt_filter_add`: id, type (0 pattern match), negate match, then the pattern: offset from the first byte of the Ethernet header, size n, n bytes of mask, n bytes of pattern (`struct brcmf_pkt_filter_le`, `brcmf_pkt_filter_pattern_le`) **[L]**, the same as `wl_pkt_filter_t` **[H]**. `pkt_filter_enable`: id and enable (`brcmf_pkt_filter_enable_le`) **[L]**. Linux defines the structures and sends none of them **[L]**; OpenBSD has none **[O]**.
+- `pkt_filter_add`: id, type (0 pattern match), negate match, then the pattern: offset from the first byte of the Ethernet header, size n, n bytes of mask, n bytes of pattern (`wl_pkt_filter_t`) **[H]**. `pkt_filter_enable`: id and enable. The firmware accepts both in this layout (section 7) **[R]**. OpenBSD has none **[O]**.
 - `pkt_filter_delete`, `pkt_filter_mode`, `pkt_filter_list`, `pkt_filter_stats` (matched, forwarded, discarded), `pkt_filter_clear_stats` exist as names **[H]**. Neither the layout of `pkt_filter_delete` (taken to be the id) nor the meaning of the values of `pkt_filter_mode` is in any source read: the module takes 1 to mean "forward only frames that match an enabled filter" **[U]**.
 
 ### FreeBSD side
@@ -84,7 +83,7 @@ No interface gives a driver a set of frames the host wants beyond the multicast 
 
 ### Firmware side
 
-`mkeep_alive`, packed: version (16 bits, 1), length of the fixed part (16 bits), period in ms (32 bits), data length (16 bits), id (8 bits, 0-3), then the frame (`struct brcmf_mkeep_alive_pkt_le`) **[L]**; `WL_MKEEP_ALIVE_VERSION` 1, `WL_MKEEP_ALIVE_FIXED_LEN` = offset of the data (11), precision 500 ms **[H]**. Linux sends version 1, period 30 s, no data (a null data frame) and leaves the length 0, only when the system suspends with wake-up configured (`brcmf_keepalive_start()`, `brcmf_cfg80211_suspend()`) **[L]**. The module sends the length 11 **[U]**.
+`mkeep_alive`, packed: version (16 bits, 1), length of the fixed part (16 bits), period in ms (32 bits), data length (16 bits), id (8 bits, 0-3), then the frame; `WL_MKEEP_ALIVE_VERSION` 1, `WL_MKEEP_ALIVE_FIXED_LEN` = offset of the data (11), precision 500 ms **[H]**. The module sends the length 11, which both chips accept (section 7) **[R]**.
 
 ### FreeBSD side
 
@@ -98,7 +97,7 @@ net80211 in station mode sends no frame of its own to keep an idle association a
 
 ### Firmware side
 
-Order in Linux (`pno.c`) **[L]**: `pfn` 0 and `pfnclear` (stop and empty), `pfn_set` with `brcmf_pno_param_le` (version 2, scan period, lost timeout, flags, RSSI margin, bestn, mscan, repeat, exponent, slow period; Linux sets the immediate scan and adaptive scan bits, repeat 4, exponent 3), `pfn_cfg` with `brcmf_pno_config_le` (report type, channel list), `pfn_macaddr` (random address), `pfn_add` per network (`brcmf_pno_net_param_le`: SSID, flags, infra, auth, `wpa_auth`, `wsec`), at most 16 (`BRCMF_PNO_MAX_PFN_COUNT`), period 10-508 s, then `pfn` 1. The firmware reports a match with event `PFN_NET_FOUND` (33) and a loss with `PFN_NET_LOST` (34) (`fweh.h`), payload `brcmf_pno_scanresults_le` and `brcmf_pno_net_info_le` records **[L]**. The same structures are `wl_pfn_param_t`, `wl_pfn_t`, `wl_pfn_net_info_t` **[H]**.
+Both chips have the variable `pfn` and read it as 0 (section 7) **[R]**. The structures are `wl_pfn_param_t`, `wl_pfn_t`, `wl_pfn_net_info_t` **[H]**. The order of the commands, the limits and the events that report a match are **[U]**; the module has no PNO code (below).
 
 ### FreeBSD side
 
@@ -114,7 +113,7 @@ Order in Linux (`pno.c`) **[L]**: `pfn` 0 and `pfnclear` (stop and empty), `pfn_
 
 ### Firmware side
 
-`wowl` takes a mask (`BRCMF_WOWL_MAGIC` bit 0, `NET` 1, `DIS` 2, `RETR` 3, `BCN` 4, `GTK_FAILURE` 10, `ARPOFFLOAD` 12, `UNASSOC` 24, `PFN_FOUND` 27, ...; `fwil_types.h`), `wowl_pattern` with `add`/`clr`, `wowl_wakeind` (read the reason, write `clear`), `wowl_activate` 1, `wowl_clear` at resume; before it Linux sets `SET_PM` to maximum and starts the keep-alive (`brcmf_configure_wowl()`, `cfg80211.c`) **[L]**. Linux offers it only when the bus says it can wake the host (`bus_if->wowl_supported`, `feature.c:309`) and reads `wowl_cap` **[L]**. The chip wakes the host through the out-of-band line `host-wake` of the device tree node (`interrupts`, `interrupt-names = "host-wake"`, `brcm,bcm4329-fmac.yaml`) **[L]**.
+Both chips have `wowl`, which reads 0; the CYW43455 answers `wowl_cap` (section 7) **[R]**. The bits of the `wowl` mask and the use of `wowl_pattern`, `wowl_wakeind`, `wowl_activate` and `wowl_clear` are **[U]**. That the chip wakes the host through an out-of-band interrupt line named `host-wake` in the device tree node is **[U]** (read the Pi 4 and Pi 5 nodes with `ofwdump`).
 
 ### FreeBSD side
 

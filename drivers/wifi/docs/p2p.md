@@ -8,7 +8,6 @@ Whether `cywfm` can offer Wi-Fi Direct on FreeBSD: what the firmware of the two 
 | --- | --- |
 | **[S]** | FreeBSD 15.1 kernel (`15.1-RELEASE-p7`), `sys/net80211`. Numbers are lines of that tree. `action.c` means `ieee80211_action.c`, and so on |
 | **[W]** | FreeBSD userland from `freebsd/freebsd-src`: `releng/15.1` at `bb03631fe3b7` and `main` at `4227d7d43720`. `contrib/wpa` is `hostap` 2.11 on 15.1. Port `security/wpa_supplicant` from `freebsd/freebsd-ports` at `8a6b778f8375` |
-| **[L]** | Linux `drivers/net/wireless/broadcom/brcm80211/brcmfmac`, `master` at `4f069ab1ec24`: `p2p.c`, `p2p.h`, `fweh.h`, `fwil_types.h`, `feature.c`, `cfg80211.c`. Facts about the firmware only |
 | **[O]** | OpenBSD `sys/dev/ic/bwfm.c`, `bwfmreg.h`, `master` at `264cada888a0` |
 | **[R]** | this repo: code, firmware files of `tools/firmware.list`, or a board run named |
 | **[U]** | unverified; section 6 names the probe |
@@ -26,33 +25,24 @@ What works without P2P (section 4): a Wi-Fi Direct device that also speaks plain
 | `cap` words | `p2p`, `mchan`, `p2po`, `anqpo`, from the chip **[R]** | `p2p`, `mchan`, `p2po`, `anqpo`, from the chip **[R]** |
 | build tag | `wfds`, no `p2p` **[R]** | `p2p`, `mchan`, `apsta` **[R]** |
 | P2P names in the RAM image (`strings`) | `p2p_attach`, `p2p_enab`, `p2p_process_prbreq_ext`, `p2p_bss_upd_register`, `p2p_assoc_upd_register`, `p2p_tsf_upd_register`, `p2p_intr_register`, `mchan_*` **[R]** | only `p2p`, `p2po`, `mchan`, `apsta`, `interface_create` **[R]** |
-| variables Linux uses (below) | not in the file; as for `join`, they may be in ROM **[U]** (P1) | the same **[U]** (P1) |
+| P2P variables (1.1) | not in the file; as for `join`, they may be in ROM **[U]** (P1) | the same **[U]** (P1) |
 
-Both lists are in [net80211-design.md](net80211-design.md), section 9. `brcmfmac` takes `p2p` as `BRCMF_FEAT_P2P` and `mchan` as `BRCMF_FEAT_MCHAN` (`feature.c` 39-40) **[L]**. `p2po` and `anqpo` (P2P and ANQP offload) are not used by `brcmfmac` at all **[L]**. OpenBSD has no P2P: `bwfmreg.h` names events 55 and 72 (712, 726) and `bwfm.c` uses neither **[O]**.
+Both lists are in [net80211-design.md](net80211-design.md), section 9. OpenBSD has no P2P: `bwfmreg.h` names events 55 and 72 (712, 726) and `bwfm.c` uses neither **[O]**.
 
-### 1.1 What `brcmfmac` does with it
+### 1.1 The firmware's P2P interface
 
-Facts about the firmware interface, from `p2p.c` and `fwil_types.h` **[L]**. Names are firmware variables sent with `GET_VAR`/`SET_VAR`; "bsscfg" means the `bsscfg:` prefix of [multi-vap.md](multi-vap.md), section 1.3.
+Names a host would use, sent with `GET_VAR`/`SET_VAR`; "bsscfg" means the `bsscfg:` prefix of [multi-vap.md](multi-vap.md), section 1.3. None of them is confirmed on these chips **[U]** (P1).
 
-| Step | Variable or event | Payload | Where |
-| --- | --- | --- | --- |
-| prepare | `DOWN`, `apsta` 1, `UP`, `p2p_disc` 0, then `p2p_da_override` (the P2P device address, 6 bytes) | | `brcmf_p2p_set_firmware()`, 456-477 |
-| discovery interface | `p2p_disc` 1 on the primary; the firmware answers with IF event 54 (action ADD); `p2p_dev` read back gives its bsscfg index | | `brcmf_p2p_create_p2pdev()`, 2171-2240 |
-| discovery state | `p2p_state`, bsscfg, on the discovery bsscfg | `struct brcmf_p2p_disc_st_le`: state (8 bits: 0 scan, 1 listen, 2 search), chanspec (16), dwell in ms (16), not packed | 99-122, 568-577 |
-| search | `p2p_scan`, bsscfg | type `'E'` and escan parameters, SSID `DIRECT-` | 125-140, 780 |
-| listen | `p2p_state` 1 with a channel and dwell; event 55 (`P2P_DISC_LISTEN_COMPLETE`) at the end | | `fweh.h` 78 |
-| probe requests heard | event 72 (`P2P_PROBEREQ_MSG`); event 44 (`PROBREQ_MSG`) | the frame | `fweh.h` 68, 92 |
-| action frame out | `actframe`, bsscfg | `struct brcmf_fil_af_params_le`: channel (32), dwell (32), BSSID (6), 2 pad, then destination (6), length (16), packet id (32), up to 1800 bytes of body | `fwil_types.h` 229-242; `p2p.c` 1582 |
-| action frame result | events 59 (`ACTION_FRAME`), 60 (`ACTION_FRAME_COMPLETE`), 70 (`ACTION_FRAME_OFF_CHAN_COMPLETE`); `actframe_abort` | | `fweh.h` 81, 82, 90; `p2p.c` 1311 |
-| action frame in | event 75 (`ACTION_FRAME_RX`) | the frame body | `fweh.h` 95 |
-| group interface | `p2p_ifadd` on the primary, `p2p_ifupd` to change, `p2p_ifdis`, `p2p_ifdel` | `struct brcmf_fil_p2p_if_le`: address (6), type (16: 0 client, 1 GO, 2 GO with dynamic beacon, 3 device), chanspec (16) | `fwil_types.h` 204-221; `p2p.c` 2101, 2138, 2151, 2161 |
-| roles in the IF event | 3 P2P GO, 4 P2P client | | `fweh.h` 196-197; named in `cywfmWlIfRoleName()` **[R]** |
-| GO start | `bss` (`{bsscfg index, enable}`) instead of `SET_SSID` | | `cfg80211.c` 5481, 5566 |
-| P2P elements | `vndr_ie`, bsscfg, per frame type (beacon, probe response, probe request, association) | | `cfg80211.c` 4915-5069 |
+- prepare: `DOWN`, `apsta` 1, `UP`, `p2p_disc` 0, then `p2p_da_override` (the P2P device address);
+- discovery: `p2p_disc` 1 on the primary adds a discovery bsscfg, announced by IF event 54, and `p2p_dev` gives its index; `p2p_state` selects scan, listen or search, `p2p_scan` searches, event 55 ends a listen;
+- probe requests heard: events 44 and 72 carry the frame;
+- action frames: `actframe` sends one on a given channel and `actframe_abort` stops it; events 59, 60 and 70 report the result, event 75 carries a received frame;
+- group interface: `p2p_ifadd`, `p2p_ifupd`, `p2p_ifdis`, `p2p_ifdel`; the IF event roles 3 (P2P GO) and 4 (P2P client) are named in `cywfmWlIfRoleName()` **[R]**;
+- GO: `bss` (`{bsscfg index, enable}`) starts it, `vndr_ie` adds the P2P elements per frame type.
 
-`brcmfmac` sets no notice of absence and no opportunistic power save: `p2p.c` and `cfg80211.c` have no `noa`, `ctwindow` or `opp_ps` **[L]**. Whether the firmware runs them on its own for a GO is unknown **[U]**.
+Whether the firmware runs notice of absence and opportunistic power save on its own for a GO is unknown **[U]** (P2).
 
-The module has the infrastructure a P2P interface would use: `interface_create`, the IF event, bsscfg-prefixed variables and the interface index in commands, data and events ([multi-vap-driver.md](multi-vap-driver.md)). A P2P group interface would come from `p2p_ifadd` rather than `interface_create`, and bsscfg 1 is the one Linux keeps for "legacy P2P" ([multi-vap.md](multi-vap.md), 1.1) **[L]**.
+The module has the infrastructure a P2P interface would use: `interface_create`, the IF event, bsscfg-prefixed variables and the interface index in commands, data and events ([multi-vap-driver.md](multi-vap-driver.md)). A P2P group interface would come from `p2p_ifadd` rather than `interface_create` **[U]** (P1).
 
 ## 2. What FreeBSD lacks: the kernel (net80211, 15.1)
 
@@ -100,7 +90,7 @@ Neither of the two working cases needs a new tunable, sysctl or code path.
 
 Written for a problem report or a mail to the wireless list, as in [net80211-design.md](net80211-design.md), section 9 ("What userland lacks for external SAE"); the owner sends it. Nothing in it was built.
 
-**The case.** FullMAC chips run P2P discovery, listen, action frame exchange on another channel and the GO's beacon in firmware, and leave the P2P protocol (device discovery, GO negotiation, provisioning, invitation, service discovery) to `wpa_supplicant`. `hostap` carries this over its driver interface; Linux maps it to nl80211. FreeBSD 15.1 and `main` have no path for it: section 2 (kernel) and section 3 (userland) list the gaps with file and line.
+**The case.** FullMAC chips run P2P discovery, listen, action frame exchange on another channel and the GO's beacon in firmware, and leave the P2P protocol (device discovery, GO negotiation, provisioning, invitation, service discovery) to `wpa_supplicant`. `hostap` carries this over its driver interface. FreeBSD 15.1 and `main` have no path for it: section 2 (kernel) and section 3 (userland) list the gaps with file and line.
 
 **1. Build.** `CONFIG_P2P` and `CONFIG_AP` in `usr.sbin/wpa/Makefile.inc`; `p2p_supplicant.c`, `p2p_supplicant_sd.c`, `ap.c` and the `src/p2p` library in the build; the port's `P2P` option exists already. Without item 2 a build with P2P changes nothing (`wpas_p2p_init()` returns early), so the build can follow the driver work.
 

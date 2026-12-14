@@ -6,7 +6,6 @@ Design for running the access point of `cywfm` on channels wider than 20 MHz: 40
 
 | Mark | Meaning |
 | --- | --- |
-| **[L]** | Linux `drivers/net/wireless/broadcom/brcm80211` (`master`, git.kernel.org): `brcmfmac/cfg80211.c`, `fwil.h`, `fwil_types.h`, `fweh.h`, `feature.c`, `brcmutil/d11.c`, `include/brcmu_d11.h`, `include/brcmu_wifi.h`; `net/wireless/chan.c` for cfg80211 |
 | **[O]** | OpenBSD `sys/dev/ic/bwfm.c`, `bwfmreg.h` (`master` of the source mirror) |
 | **[H]** | the public Infineon Wi-Fi host driver headers `whd_wlioctl.h`, `whd_events_int.h` (`master`, the only branch published, written for newer firmware than 7.45): definitions only, every one also **[U]** for 7.45 |
 | **[S]** | FreeBSD `15.1-RELEASE-p7` sources, read on the test board (`/usr/src/sys/net80211`, file:line); `sbin/ifconfig/ifieee80211.c` from the `releng/15.1` mirror (the board has `sys` only) |
@@ -17,7 +16,7 @@ Facts only, no code taken over. Chanspecs are written as 16-bit hex values; in a
 
 ## 1. Chanspec: the firmware's channel word
 
-**Two layouts.** The firmware states its layout in the answer to `GET_VERSION` (command 1): 1 = the old 802.11n layout, 2 = the 802.11ac layout. Linux reads it before anything else and picks its encoder from it (`brcmf_cfg80211_attach()`, `brcmu_d11_attach()`) **[L]**; OpenBSD the same (`bwfm_preinit()`, `bwfm_chan2spec()`) **[O]**. `cywfm` never reads it and always sends the 802.11ac layout (`cywfmWlChanspec()` in `cywfm_wlkey.c`) **[R]**. That layout works on both chips: joins with `0x100b` (Zero 2 W), and the Pi 4 firmware itself reported an 80 MHz chanspec with centre 42 while joined as a station (run G2, [hardware.md](hardware.md)) **[R]**. So both firmwares speak layout 2; the read of command 1 (allow-listed in `fw_get`) confirms it.
+**Two layouts.** The firmware states its layout in the answer to `GET_VERSION` (command 1): 1 = the old 802.11n layout, 2 = the 802.11ac layout. OpenBSD reads it before anything else and picks its encoder from it (`bwfm_preinit()`, `bwfm_chan2spec()`) **[O]**. `cywfm` never reads it and always sends the 802.11ac layout (`cywfmWlChanspec()` in `cywfm_wlkey.c`) **[R]**. That layout works on both chips: joins with `0x100b` (Zero 2 W), and the Pi 4 firmware itself reported an 80 MHz chanspec with centre 42 while joined as a station (run G2, [hardware.md](hardware.md)) **[R]**. So both firmwares speak layout 2; the read of command 1 (allow-listed in `fw_get`) confirms it.
 
 | Bits | 802.11ac layout (type 2) | 802.11n layout (type 1) |
 | --- | --- | --- |
@@ -26,9 +25,9 @@ Facts only, no code taken over. Chanspecs are written as 16-bit hex values; in a
 | 11-13 / 10-11 | width: `0x1000` 20, `0x1800` 40, `0x2000` 80, `0x2800` 160, `0x3000` 80+80 | `0x0800` 20, `0x0c00` 40 (no 80) |
 | 14-15 / 12-13 | band: `0x0000` 2.4 GHz, `0xc000` 5 GHz | `0x2000` 2.4 GHz, `0x1000` 5 GHz |
 
-Source: `brcmu_d11.h`, `brcmu_d11ac_encchspec()` and `brcmu_d11ac_decchspec()` in `d11.c` **[L]**. For 20 MHz the encoder forces sideband 0 **[L]**. The repo's decoder `cywfmWlChanspecChan()` (`cywfm_wllink.c`) already implements the type 2 decode: control = centre − 2·(n − 1) + 4·sideband, with n the number of 20 MHz channels, 80+80 refused **[R]**.
+Type 2 at 20 MHz with sideband 0 works on both chips (`0x100b` joins on the Zero 2 W, `0xd024` for the Pi 4 access point) **[R]**; 160 MHz, 80+80 and type 1 are **[U]** (probe W1). The repo's decoder `cywfmWlChanspecChan()` (`cywfm_wllink.c`) already implements the type 2 decode: control = centre − 2·(n − 1) + 4·sideband, with n the number of 20 MHz channels, 80+80 refused **[R]**.
 
-**Encoding an access point channel** (Linux `chandef_to_chanspec()`: channel field = centre, sideband from the offset of the control channel against the centre, −10/+10 MHz for 40, −30/−10/+10/+30 for 80) **[L]**:
+**Encoding an access point channel** (`cywfmWlChanspecBw()`, `cywfm_wlchan.c`: channel field = centre, sideband = index of the control channel from the lowest 20 MHz channel). The Pi 4 took `0xd826`, `0xd926` and `0xe02a` on its monitor interface ([monitor-mode.md](monitor-mode.md), 8.12) **[R]**; for an access point they are **[U]** (probes W7, W9):
 
 | Channel (net80211) | Centre | Sideband | Chanspec |
 | --- | --- | --- | --- |
@@ -40,25 +39,25 @@ Source: `brcmu_d11.h`, `brcmu_d11ac_encchspec()` and `brcmu_d11ac_decchspec()` i
 | 149, VHT80 | 155 | 0 | `0xe09b` |
 | 1, HT40 above (2.4 GHz, refused below) | 3 | 0 | `0x1803` |
 
-The decoder tests of `tests/test_wllink.c` already hold `0xd826`, `0xd926`, `0xe02a`, `0xe32a` **[R]**. Linux sets the chanspec for an access point after `SET_AP` and before `UP` ("Firmware 10.x requires setting channel after enabling AP and before bringing interface up", `brcmf_cfg80211_start_ap()`) **[L]**; the current plan already does (`cywfmWlApConfig()`, `cywfm_wlapcfg.c`) **[R]**. Nothing else changes in the start sequence: Linux sends no width variable when it starts an access point on a wide channel **[L]**. OpenBSD starts every access point at 20 MHz (`bwfm_hostap()` → `bwfm_chan2spec()`) **[O]**.
+The decoder tests of `tests/test_wllink.c` already hold `0xd826`, `0xd926`, `0xe02a`, `0xe32a` **[R]**. `cywfmWlApConfig()` (`cywfm_wlapcfg.c`) sets the chanspec after `SET_AP` and before `UP`; the Pi 4 started its access point that way at 20 MHz ([boards.md](boards.md)) **[R]**. Whether a wide channel needs a width variable besides the chanspec is **[U]** (probe W7). OpenBSD starts every access point at 20 MHz (`bwfm_hostap()` → `bwfm_chan2spec()`) **[O]**.
 
 ## 2. What the firmware permits: `nmode`, `vhtmode`, `bw_cap`, `chanspecs`
 
 | Variable | Form | Meaning | Source |
 | --- | --- | --- | --- |
-| `nmode` | get, 32 bits | 1: 802.11n on | read only by Linux (`brcmf_setup_wiphybands()`) and OpenBSD (`bwfm_preinit()`) **[L][O]**; neither sets it |
-| `vhtmode` | get, 32 bits | 1: 802.11ac on | as above **[L][O]** |
-| `bw_cap` | get with 4-byte input: band (1 = 5 GHz, 2 = 2.4 GHz); answer a bit mask: `0x1` 20, `0x2` 40, `0x4` 80, `0x8` 160 | widths the firmware allows per band | `brcmf_get_bwcap()` **[L]**; set form `{band, mask}`, 8 bytes, used by Linux for 2.4 GHz only (`brcmf_enable_bw40_2g()`, `struct brcmf_fil_bwcap_le`) **[L]** |
-| `mimo_bw_cap` | 32 bits: 0 20 MHz everywhere, 1 40 everywhere, 2 20 at 2.4 and 40 at 5 GHz | fallback when `bw_cap` is unknown | `brcmf_get_bwcap()` **[L]** |
-| `chanspecs` | get; input: a chanspec as filter (band and width set, channel 0), all zero = everything; answer: 32-bit count, then count 32-bit words, each one chanspec | every chanspec the firmware accepts in the country in force | `brcmf_construct_chaninfo()`, `brcmf_enable_bw40_2g()`, `struct brcmf_chanspec_list` **[L]**; Linux reads it again after each country change (`brcmf_cfg80211_reg_notifier()` → `brcmf_setup_wiphybands()`) **[L]** |
-| `per_chan_info` | get; input: the 20 MHz chanspec of one channel; answer: flags | `0x1` valid in hardware, `0x2` valid in the country, `0x4` 5 GHz, `0x8` radar, `0x10` inactive after radar, `0x20` passive, `0x40` restricted | `brcmf_construct_chaninfo()`, `brcmu_wifi.h` **[L]**; used for DFS, [hostap-dfs.md](hostap-dfs.md) |
-| `rxchain` | get | bit mask of receive chains; Linux counts the bits as the number of streams | `brcmf_setup_wiphybands()` **[L]** |
+| `nmode` | get, 32 bits | 1: 802.11n on | read by OpenBSD (`bwfm_preinit()`), never set **[O]** |
+| `vhtmode` | get, 32 bits | 1: 802.11ac on | as above **[O]** |
+| `bw_cap` | get with 4-byte input: band (1 = 5 GHz, 2 = 2.4 GHz); answer a bit mask: `0x1` 20, `0x2` 40, `0x4` 80, `0x8` 160 | widths the firmware allows per band | **[U]** (probe W3) |
+| `mimo_bw_cap` | 32 bits: 0 20 MHz everywhere, 1 40 everywhere, 2 20 at 2.4 and 40 at 5 GHz | fallback when `bw_cap` is unknown | **[U]** (probe W3) |
+| `chanspecs` | get; input: a chanspec as filter (band and width set, channel 0), all zero = everything; answer: 32-bit count, then count 32-bit words, each one chanspec | every chanspec the firmware accepts in the country in force | **[U]** (probes W4, W5) |
+| `per_chan_info` | get; input: the 20 MHz chanspec of one channel; answer: flags | `0x1` valid in hardware, `0x2` valid in the country, `0x4` 5 GHz, `0x8` radar, `0x10` inactive after radar, `0x20` passive, `0x40` restricted | **[U]**; used for DFS, [hostap-dfs.md](hostap-dfs.md) |
+| `rxchain` | get | bit mask of receive chains, one bit per stream | **[U]** (probe W6) |
 
-- **Which wide channels are allowed.** Linux keeps a 40 or 80 MHz channel only when its chanspec is in the `chanspecs` answer *and* `bw_cap` of the band has the width bit; it marks each 20 MHz channel with the widths that appeared for it as control channel (`brcmf_construct_chaninfo()`, `brcmf_update_bw40_channel_flag()`) **[L]**. `cywfm` must do the same: the `chanspecs` answer is the only per-country list of wide channels. `GET_VALID_CHANNELS` (217), which `cywfm` uses, gives 20 MHz channel numbers only (11 + 25) **[R]**.
-- **Size.** Linux bounds the count by its buffer (`BRCMF_MAX_CHANSPEC_LIST`, `cfg80211.c`) **[L]**. With 20, 40 and 80 MHz at two bands the answer is expected below 1 KiB **[U]**; `fw_get` grows the buffer to 8192 bytes ([sysctl.md](sysctl.md)) **[R]**, and the attach code must check the count against the answer length, as `cywfmWlChanList()` does for channel 217 **[R]**.
-- **2.4 GHz at 40 MHz.** Linux comments that the firmware's default is 40 MHz disabled at 2.4 GHz; when cfg80211 allows it, Linux sets `bw_cap` 2.4 GHz to 20+40 (or `mimo_bw_cap` 1), re-reads `chanspecs` with a 2.4 GHz 40 MHz filter and then sets `obss_coex` to −1 (automatic: 20/40 coexistence, "enable OBSS scanning"; 0 off, 1 on, `fwil_types.h`) **[L]**. The Pi 4 build tag carries `obss-obssdump`, the Zero 2 W tag does not ([net80211-design.md](net80211-design.md), section 9) **[R]**. Decision: **2.4 GHz stays 20 MHz on both chips**; `cywfm` sets neither `bw_cap` nor `mimo_bw_cap` nor `obss_coex`, and refuses a 2.4 GHz HT40 channel. What the coexistence logic of this firmware does with overlapping networks cannot be checked from the sources.
-- **Beacon elements.** The firmware builds beacons and probe responses itself; Linux passes only vendor elements and never an HT or VHT element (`brcmf_vif_set_mgmt_ie()`, [hostap-firmware.md](hostap-firmware.md), section 2) **[L]**. So HT capabilities, HT operation, VHT capabilities and VHT operation come from the firmware and follow the chanspec **[U]** (probe W8).
-- **Zero 2 W (43430 family).** Single band (no `dualband` in `cap`), single stream (`clm_ss_siso` in the build tag), no `obss` and no `vht-prop-rates` in the tag **[R]**. Nothing in the sources says whether its firmware accepts 40 MHz at 2.4 GHz; Linux would try (`brcmf_enable_bw40_2g()` runs for every chip with a 2.4 GHz band) **[L]**. With the decision above the Zero 2 W access point stays 20 MHz; whether its firmware runs HT20 (MCS 0-7) by itself is read with `nmode` (probe W2). 802.11ac does not apply.
+- **Which wide channels are allowed.** `cywfm` keeps a 40 or 80 MHz channel only when its chanspec is in the `chanspecs` answer *and* `bw_cap` of the band has the width bit (`cywfm_wlchan.c`); that the firmware then accepts it is **[U]** (probes W4, W7). The `chanspecs` answer is the only per-country list of wide channels. `GET_VALID_CHANNELS` (217), which `cywfm` uses, gives 20 MHz channel numbers only (11 + 25) **[R]**.
+- **Size.** With 20, 40 and 80 MHz at two bands the answer is expected below 1 KiB **[U]**; `fw_get` grows the buffer to 8192 bytes ([sysctl.md](sysctl.md)) **[R]**, and the attach code must check the count against the answer length, as `cywfmWlChanList()` does for channel 217 **[R]**.
+- **2.4 GHz at 40 MHz.** That the firmware has 40 MHz off at 2.4 GHz by default is **[U]** (probe W3). The Pi 4 build tag carries `obss-obssdump`, the Zero 2 W tag does not ([net80211-design.md](net80211-design.md), section 9) **[R]**. Decision: **2.4 GHz stays 20 MHz on both chips**; `cywfm` sets neither `bw_cap` nor `mimo_bw_cap` nor `obss_coex`, and refuses a 2.4 GHz HT40 channel. What the coexistence logic of this firmware does with overlapping networks cannot be checked from the sources.
+- **Beacon elements.** The firmware builds beacons and probe responses itself; `cywfm` passes it no element at all, and clients joined its 20 MHz access point ([hostap-firmware.md](hostap-firmware.md), section 2) **[R]**. So HT capabilities, HT operation, VHT capabilities and VHT operation come from the firmware and follow the chanspec **[U]** (probe W8).
+- **Zero 2 W (43430 family).** Single band (no `dualband` in `cap`), single stream (`clm_ss_siso` in the build tag), no `obss` and no `vht-prop-rates` in the tag **[R]**. Whether its firmware accepts 40 MHz at 2.4 GHz is **[U]** (probe W3). With the decision above the Zero 2 W access point stays 20 MHz; whether its firmware runs HT20 (MCS 0-7) by itself is read with `nmode` (probe W2). 802.11ac does not apply.
 
 ## 3. net80211: what the driver declares (FreeBSD 15.1)
 
@@ -72,7 +71,7 @@ The decoder tests of `tests/test_wllink.c` already hold `0xd826`, `0xd926`, `0xe
 | not set | `IEEE80211_HTC_AMPDU`, `IEEE80211_HTC_AMSDU` | without them `FHT_AMPDU_TX`/`FHT_AMSDU_TX` stay off and `ieee80211_vap_pkt_send_dest()` never asks for an ADDBA (`ieee80211_output.c` 175-190, `_ieee80211.h` 520-523) **[S]**; the firmware aggregates itself (`ampdu_tx` in `cap`) **[R]** |
 | `ic_txstream`, `ic_rxstream` | 1 (probe W6) | `ieee80211_chan_init()` sets 2 when left 0, and `ieee80211_init_suphtrates()` would then offer MCS 0-15 (`ieee80211.c` 240-245, `ieee80211_ht.c` 428-450) **[S]** |
 | `ic_flags_ext` | `IEEE80211_FEXT_VHT` when `vhtmode` is 1 | `IEEE80211_CONF_VHT()` tests this flag, `ieee80211_vht_vattach()` returns early without it (`ieee80211_var.h` 96-97, 699; `ieee80211_vht.c` 136-158) **[S]** |
-| `ic_vht_cap` | `vht_cap_info` with short guard interval at 80 MHz; MCS maps: one stream MCS 0-9, the others not supported | as Linux `brcmf_update_vht_cap()` with one chain **[L]**; `ieee80211_vht_vattach()` turns it into `FVHT_VHT`, `USEVHT40`, `USEVHT80` **[S]** |
+| `ic_vht_cap` | `vht_cap_info` with short guard interval at 80 MHz; MCS maps: one stream MCS 0-9, the others not supported | what the firmware supports with one chain **[U]** (probes W6, W9); `ieee80211_vht_vattach()` turns it into `FVHT_VHT`, `USEVHT40`, `USEVHT80` **[S]** |
 
 **Selecting a channel.** `ifconfig wlan0 channel 36:ht/40` asks for HT with width 40 and no direction; `ifconfig` then takes the best entry of the channel table, HT40U before HT40D (`getchannelflags()` 669, `promote()` 307, `mapfreq()`) **[S]**; `36:vht/80` adds `IEEE80211_CHAN_VHT80`. The ioctl stores it in `iv_des_chan` and refuses an `IEEE80211_CHAN_NOHOSTAP` channel for a hostap vap (`setcurchan()`, `ieee80211_ioctl.c` 2006-2010) **[S]**. `hostap_newstate(SCAN)` passes `iv_des_chan` unchanged to `ieee80211_create_ibss()` (`ieee80211_hostap.c` 214-224), which makes it `ic_bsschan` and the channel of `iv_bss` and calls `ieee80211_ht_node_init()` (and `ieee80211_vht_node_init()`) for `iv_bss` on an HT or VHT channel (`ieee80211_node.c` 351-458, 445-453) **[S]**. A bare `channel 36` is promoted by `ifconfig` to HT40 when the vap has `FHT_HT` and `FHT_USEHT40` (`promote()`, `htconf` from `IEEE80211_IOC_HTCONF`) **[S]**.
 
@@ -126,9 +125,9 @@ All reads go through `sysctl hw.cywfm.fw_get=...` ([sysctl.md](sysctl.md)); the 
 | --- | --- | --- |
 | W1 | `fw_get=1` | `02000000`: layout 2, as assumed; `01000000`: layout 1, wide access points refused and station 5 GHz joins need the old layout too |
 | W2 | `fw_get=nmode`, `fw_get=vhtmode` (both boards) | 1 / 1 on the Pi 4 and Pi 5: HT and VHT capabilities may be declared; errno 45 or 0 for `vhtmode` on the Zero 2 W: HT only |
-| W3 | `fw_get=bw_cap+01000000`, `fw_get=bw_cap+02000000` | 5 GHz `0x7`: 20, 40, 80; 2.4 GHz `0x1` (Linux says 40 is off by default); errno 45: read `fw_get=mimo_bw_cap` |
+| W3 | `fw_get=bw_cap+01000000`, `fw_get=bw_cap+02000000` | 5 GHz `0x7`: 20, 40, 80; 2.4 GHz `0x1` (40 off by default); errno 45: read `fw_get=mimo_bw_cap` |
 | W4 | `fw_get=chanspecs/x` with country GB, then DE | count and words; 40 and 80 MHz entries at 36-48 and 149-161 expected; the DFS ones go to [hostap-dfs.md](hostap-dfs.md); a country change must change the list |
-| W5 | `fw_get=chanspecs+00e00000` | only 5 GHz 80 MHz entries: the filter input works as Linux uses it; an unfiltered answer means the filter is ignored (harmless) |
+| W5 | `fw_get=chanspecs+00e00000` | only 5 GHz 80 MHz entries: the filter input works; an unfiltered answer means the filter is ignored (harmless) |
 | W6 | `fw_get=rxchain`, `fw_get=txstreams` | 1 and 1: one stream, `ic_txstream` 1; errno 45: keep 1 (single antenna on these boards) |
 | W7 | access point `channel 36:ht/40`, then `fw_get=chanspec` | `0xd826` read back: the firmware took it; `0xd024` or an error: 40 MHz refused for an access point in this build |
 | W8 | client board: join, `hw.cywfm.link_chan` and the join's logged chanspec, `ifconfig -v wlan0 list scan` | the client reports a 40 MHz chanspec and the element dump shows HT operation with a secondary channel above: the firmware builds the elements; 20 MHz on the client: the access point runs 20 MHz whatever was set |

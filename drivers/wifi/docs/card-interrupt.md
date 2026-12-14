@@ -7,7 +7,6 @@ Without the card interrupt a kernel thread reads the interrupt status of the chi
 | Mark | Meaning |
 | --- | --- |
 | **[F]** | FreeBSD 15.1-RELEASE sources (`newvers.sh`: `REVISION="15.1"`, `BRANCH="RELEASE"`); paths below are relative to `sys/` |
-| **[L]** | Linux: `drivers/net/wireless/broadcom/brcm80211/brcmfmac/sdio.h` and `drivers/mmc/host/sdhci.c` (`master`) |
 | **[O]** | OpenBSD: `sys/dev/sdmmc/if_bwfm_sdio.c` (rev. 1.45), `sys/dev/ic/bwfmreg.h` (`master`) |
 | **[R]** | read or measured on a board |
 | **[U]** | unverified: to be checked on the chip, with the probe given in section 6 |
@@ -21,7 +20,7 @@ Facts only, no code taken over.
 - The card interrupt is bit `SDHCI_INT_CARD_INT` = `0x100` (`dev/sdhci/sdhci.h:216`); the status enable and signal enable registers are `0x34` and `0x38` (`sdhci.h:206-207`) **[F]**.
 - `sdhci_init()` builds `slot->intmask` from bus power, data and command bits, and adds card insert/remove only for removable slots; the card interrupt is never in it (`dev/sdhci/sdhci.c:391-396`). Both enable registers are written from `slot->intmask` (`sdhci.c:403-404`) **[F]**. So on a stock kernel the bit never latches.
 - `sdhci_generic_intr()` reads the status through the bridge's `sdhci_read_4` method (`RD4`, `sdhci.c:83`; read at `sdhci.c:2365`), handles tuning, card presence, command, data, auto-CMD12 and bus power bits, and treats everything else as unknown: it writes it back, prints `Unexpected interrupt` and dumps the registers (`sdhci.c:2426-2431`) **[F]**. A card interrupt enabled behind its back would end there on every interrupt.
-- The card interrupt status bit is not cleared by writing 1: it follows the card's DAT1 line, and a host stops it by clearing the card interrupt in the enable registers. Linux masks it in both `SDHCI_INT_ENABLE` and `SDHCI_SIGNAL_ENABLE` before it signals the SDIO layer (`sdhci_irq()` calling `sdhci_enable_sdio_irq_nolock(host, false)`) and unmasks it once the SDIO handler has run (`sdhci_ack_sdio_irq()`) **[L]**. The default interrupt set of Linux has no card interrupt either (`sdhci_set_default_irqs()`) **[L]**.
+- The card interrupt status bit is not cleared by writing 1: it follows the card's DAT1 line, and a host stops it by clearing the card interrupt in the enable registers. The module masks it in both enable registers when it arrives and unmasks it after the poll round (section 3); on the Pi 4 and the Zero 2 W that gives one round per interrupt and no storm (section 6) **[R]**.
 - Neither bus interface has a card interrupt method: `dev/mmc/mmcbr_if.m` offers `update_ios`, `switch_vccq`, `tune`, `retune`, `request`, `get_ro`, `acquire_host`, `release_host` (lines 97-161), and `dev/sdhci/sdhci_if.m` offers register access, platform transfer hooks, clock, timing and reset (lines 89-181) **[F]**.
 - Every write of the signal enable that `sdhci(4)` does after `sdhci_init()` changes single bits of `slot->intmask` with `|=` and `&=` (`sdhci.c:731-732`, `1524-1525`, `1850-1851`, `1886-1887`, `1994`, `2031-2032`, `2320`), so a bit that a module puts into `slot->intmask` survives them **[F]**. A power-off in `update_ios` calls `sdhci_init()` again and drops it (`sdhci.c:1371-1374`, `2833-2835`) **[F]**.
 - `sdhci_start_slot()` gives the `mmc` child the slot as its ivars (`sdhci.c:705-707`), so a module that holds the `mmc` device of the Wi-Fi slot holds `struct sdhci_slot`, its lock `mtx` and `intmask` (`sdhci.h:349-389`) **[F]**.
@@ -42,7 +41,7 @@ Facts only, no code taken over.
 
 ## 2. Out-of-band wake line in the device trees and ACPI tables
 
-The chip has a host-wake output that drivers can use instead of DAT1: OpenBSD tries `fdt_intr_establish()` on the chip's node first and then sets the separate interrupt register of the chip, CCCR `0xf2` with mask, output enable and active high (`bwfm_sdio_preinit()`) **[O]**; Linux names the same register `SDIO_CCCR_BRCM_SEPINT` = `0xf2`, bits `MASK` = bit 0, `OE` = bit 1, `ACT_HI` = bit 2 **[L]**. Without an interrupt on the node, OpenBSD falls back to `sdmmc_intr_establish()`, the in-band interrupt **[O]**.
+The chip has a host-wake output that drivers can use instead of DAT1: OpenBSD tries `fdt_intr_establish()` on the chip's node first and then sets the separate interrupt register of the chip, CCCR `0xf2` with mask, output enable and active high (`bwfm_sdio_preinit()`) **[O]**. Without an interrupt on the node, OpenBSD falls back to `sdmmc_intr_establish()`, the in-band interrupt **[O]**.
 
 | Board | Chip node | Interrupt on it | Source |
 | --- | --- | --- | --- |
@@ -51,7 +50,6 @@ The chip has a host-wake output that drivers can use instead of DAT1: OpenBSD tr
 | Zero 2 W | upstream as the Pi 4 (`bcm2837-rpi-zero-2-w.dts:11`); `wifi_pwrseq` has only `reset-gpios` on GPIO 41 (`:135-137`) | none | **[F]** |
 | Zero 2 W, as booted | `/soc/mmcnr@7e300000/wifi@1`: `reg`, `compatible` `brcm,bcm4329-fmac`, `phandle`, subnode `firmwares` (`ofwdump -p`); GPIO 41 and 43 named `WL_ON` and `WIFI_CLK` | none | **[R]** |
 | Pi 5 | upstream `bcm2712-rpi-5-b.dts` has no Wi-Fi node (only `sdio1`, the SD card, `:57`) | none | **[F]** |
-| Pi 5, Raspberry Pi Linux | `rpi-6.12.y` at `8f5f2e158403`, `bcm2712-rpi-5-b.dts:435-439`: `wifi@1` under `sdio2` with `reg`, `compatible` `brcm,bcm4329-fmac` and `local-mac-address`; the GPIO names of the bank (`:575-592`) list `WL_ON` (28), `BT_ON` (29) and the six SDIO pins, no wake line | none | **[L]** read in source |
 | Pi 5, as booted (UEFI v0.3, ACPI) | `SDC1` (`sdhci_acpi1`): `_CRS` has one memory range and one `Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive)` with GSI `0x132`, the controller's own line (the one interrupt resource `sdhci_acpi` allocates, rid 0, `sdhci_acpi.c:299`; `SDC0`, the SD card, has `0x131`). Its child `WLAN` has only `_ADR` 1 and `_RMV` 0: no `_CRS`, no `_DSD` | none | **[R]**, see below |
 
 The Pi 5's tables were read whole (`acpidump -dt` on the board, read only; DSDT plus FACP, DBG2, GTDT, APIC, PPTT, SPCR, no SSDT; 1185 lines). The whole disassembly has five `Interrupt` resources (`URT0` `0x99`, `XHC0` and `XHC1` filled in at run time, `SDC0` `0x131`, `SDC1` `0x132`), no `GpioInt`, no `GpioIo`, no `_AEI`, `_EVT`, `_PRW` or `_S0W`, and no GPIO controller device, so no out-of-band interrupt could even be expressed against a GPIO block. U5 is answered: the firmware describes no out-of-band line for the chip. Whether the chip's host-wake pin is wired to a SoC pin on this board is not known; nothing read names one.
@@ -68,7 +66,7 @@ The poll thread stays the only thread that talks to the chip (lock order and own
 
 | When | Who | What |
 | --- | --- | --- |
-| start of polling, before the thread exists | load thread (owns the bus) | CCCR `0x04` read, the master bit and functions 1 and 2 added (`0x07`, the bits Linux names `SDIO_CCCR_IEN_FUNC0`-`FUNC2` **[L]**), written, read back; then the host side |
+| start of polling, before the thread exists | load thread (owns the bus) | CCCR `0x04` read, the master bit and functions 1 and 2 added (`0x07`, `CYWFM_CCCR_IEN_WIFI` in `driver/cywfm_intr.h`; the read back matched on every load, section 6 **[R]**), written, read back; then the host side |
 | host side, on | load thread or poll thread, slot lock held | `SDHCI_INT_CARD_INT` into `slot->intmask`, and read-modify-write into the status enable and signal enable registers |
 | interrupt | controller's interrupt thread, in the `sdhci_read_4` wrapper, slot lock held by `sdhci_generic_intr()` | on the Wi-Fi slot only: the bit is hidden from the generic handler, masked in `slot->intmask` and both registers, the poll thread woken (`sc->pollMtx`, flag, `wakeup`) |
 | after each round | poll thread, no lock held | host side on again if masked; a chip that still has status bits pulls DAT1 again and the next round follows at once |

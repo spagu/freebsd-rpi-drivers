@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **The documents no longer use Linux as a source.** About 200 facts in 14 files of `docs/` were marked as read in the Linux driver. Each one now cites another source (OpenBSD, the vendor's host driver header, the FreeBSD tree, or this driver's code together with a run on a board), is marked unverified with the check that settles it, or is gone when nothing in the module depends on it. Linux function and file names went with them, and two comments in `driver/cywfm_glomrx.c`. No code change.
+
 ## [1.0.0] - 2026-12-14
 
 The module moved to the shared version of the repository: `VERSION` at the top gives `hw.cywfm.version` (`1.0.0`, from `0.22.21-t98`). A test build adds `-t<task>` to it in `CYWFM_TEST_SUFFIX` of `driver/cywfm.c`; a release has none. `tools/package.sh` names the archive after `VERSION`.

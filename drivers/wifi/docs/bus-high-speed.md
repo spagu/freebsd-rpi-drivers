@@ -7,7 +7,6 @@ Specification of the switch of the SDIO bus from default speed (4 bits, 25 MHz) 
 | Mark | Meaning |
 | --- | --- |
 | **[F]** | FreeBSD 15.1-RELEASE sources, `sys/` (file and line given) |
-| **[L]** | Linux `master`: `drivers/mmc/core/sdio.c`, `drivers/mmc/core/sd.c`, `include/linux/mmc/sdio.h`, `drivers/mmc/host/sdhci-iproc.c` |
 | **[O]** | OpenBSD `master` of the source mirror: `sys/dev/sdmmc/sdmmc_io.c`, `sdmmc_ioreg.h`, `if_bwfm_sdio.c` |
 | **[R]** | read or measured on a board |
 | **[U]** | unverified: to be checked on the board, with the probe given |
@@ -16,9 +15,9 @@ Facts only, no code taken over.
 
 ## 1. Card side
 
-- The bus speed register is CCCR byte `0x13`. Bit 0, SHS, is read only: the card supports high speed. Bits 3:1, BSS, select the bus speed; code 1 (SDR25, value `0x02`) is the high-speed enable EHS. Codes 2 to 4 are UHS modes (SDR50, SDR104, DDR50), which need 1.8 V signalling and are out of scope here. `sys/dev/mmc/mmcreg.h:575-583` (`SD_IO_CCCR_SPEED`, `CCCR_SPEED_SHS`, `CCCR_SPEED_EHS`) **[F]**; the same values in `include/linux/mmc/sdio.h:134-144` **[L]** and `sdmmc_ioreg.h:76-84` **[O]**.
-- To enable, OpenBSD clears the whole BSS field and then sets EHS; it refuses when SHS is clear (`sdmmc_io.c:888-900`) **[O]**. Linux sets or clears only the EHS bit in the value read (`sdio.c:397-425`) **[L]**. `cywfm` clears the field and writes the code (`cywfmSpeedValue()`, `driver/cywfm_hs.c`), then reads the register back and requires the field to hold the code (`cywfmSpeedIsHs()`).
-- With high speed on, Linux runs SDIO cards at 50 MHz whatever the CIS says: "it seems that 50 MHz is mandatory" (`mmc_sdio_get_max_clock()`, `sdio.c:442-463`) **[L]**. `cywfm` uses the same limit, `CYWFM_SDIO_HS_CLOCK` in `driver/cywfm_sdio.h`.
+- The bus speed register is CCCR byte `0x13`. Bit 0, SHS, is read only: the card supports high speed. Bits 3:1, BSS, select the bus speed; code 1 (SDR25, value `0x02`) is the high-speed enable EHS. Codes 2 to 4 are UHS modes (SDR50, SDR104, DDR50), which need 1.8 V signalling and are out of scope here. `sys/dev/mmc/mmcreg.h:575-583` (`SD_IO_CCCR_SPEED`, `CCCR_SPEED_SHS`, `CCCR_SPEED_EHS`) **[F]**; the same values in `sdmmc_ioreg.h:76-84` **[O]**.
+- To enable, OpenBSD clears the whole BSS field and then sets EHS; it refuses when SHS is clear (`sdmmc_io.c:888-900`) **[O]**. `cywfm` clears the field and writes the code (`cywfmSpeedValue()`, `driver/cywfm_hs.c`), then reads the register back and requires the field to hold the code (`cywfmSpeedIsHs()`).
+- With high speed on, `cywfm` asks for 50 MHz whatever the CIS says (`CYWFM_SDIO_HS_CLOCK` in `driver/cywfm_sdio.h`); the Zero 2 W runs the card at that clock (section 9) **[R]**.
 - Whether the CYW43455 (Pi 4, Pi 5) and the 43436 (Zero 2 W) set SHS is **[U]**. Probe: `hw.cywfm.bus_speed_reg` after a load with `hw.cywfm.bus_hs=1` (bit 0).
 - Neither reference driver for this chip does anything about the bus speed: `if_bwfm_sdio.c` has no speed or clock code **[O]**; the switch is the job of the generic SDIO layer in both systems.
 
@@ -52,16 +51,13 @@ So on this route the clock alone switches the controller. The module still sets 
 | Host high-speed bit | never set (quirk) | never set (quirk) | set above 25 MHz **[R]**: host control `0x07` at 50 MHz, `0x03` at 25 MHz |
 
 - No `max-frequency` and no `cap-sd-highspeed` in the Zero 2 W tree for this node (`ofwdump -p /soc/mmcnr@7e300000`) **[R]**, so `mmc_fdt_parse` changes neither `f_max` nor `caps` (`dev/mmc/mmc_helpers.c:48-49,102-108`) **[F]**. The node carries `brcm,overclock-50 = <0>`, a property no FreeBSD driver reads.
-- Linux describes the same controller the same way: `bcm2835_data` sets `SDHCI_CAN_DO_HISPD` and `SDHCI_QUIRK_NO_HISPD_BIT` (`sdhci-iproc.c:252-269`) **[L]**, and the Linux core switches an SDIO card to high speed whenever the host has the high-speed capability (`sdio.c:874-886`) **[L]**. With the host bit off, the controller keeps its default-speed output timing while the card runs high-speed timing. Whether that holds at 50 MHz (Zero 2 W) and 41.67 MHz (Pi 4) on these boards is **[U]**; it is what the check after the switch is for.
+- With the host bit off (`DONT_SET_HISPD_BIT`), the controller keeps its default-speed output timing while the card runs high-speed timing. Whether that holds at 50 MHz (Zero 2 W) and 41.67 MHz (Pi 4) on these boards is **[U]**; it is what the check after the switch is for.
 - The Pi 5's SD card slot, the same controller type at another address, runs its card at 50 MHz **[R]**. That said nothing certain about the Wi-Fi slot's capability register; `sysctl dev.sdhci_acpi.1.slot0.debug.dumpcaps` reads it (`0x55eec832`, section 9).
 - Wiring: trace lengths, series resistors and pad drive strength of GPIO 34-39 (Pi 4, Zero 2 W) and of the Pi 5 Wi-Fi lines are not known from anything read here **[U]**. The module changes no pad setting.
 
 ## 3. Order of the switch and the check
 
-The references switch the card to high speed before raising the clock, and the clock before widening the bus:
-
-- Linux: `sdio_enable_hs()`, then `mmc_set_timing(MMC_TIMING_SD_HS)`, then `mmc_set_clock()`, then `sdio_enable_4bit_bus()` (`sdio.c:874-892`) **[L]**. An error of the switch ends the card's initialisation; there is no retry at default speed **[L]**.
-- OpenBSD: `sdmmc_io_set_highspeed()`, then the clock at 50 MHz with high-speed timing, then 4 bits; without high speed it stays at 25 MHz and 1 bit (`sdmmc_io.c:188-199`) **[O]**. No check after the switch **[O]**.
+OpenBSD switches the card to high speed before raising the clock, and the clock before widening the bus: `sdmmc_io_set_highspeed()`, then the clock at 50 MHz with high-speed timing, then 4 bits; without high speed it stays at 25 MHz and 1 bit (`sdmmc_io.c:188-199`) **[O]**. No check after the switch **[O]**.
 
 `cywfm` keeps its existing bus stage (4 bits at 25 MHz, `cywfmBusSetUp()`) and adds the switch as stage `speed`, after stage `chipid` (`driver/cywfm_hsbus.c`, hook in `cywfmBringUp()`):
 
@@ -147,13 +143,13 @@ Open: U4 on the Zero 2 W and the Pi 4; U6; U7 (`sdiob` route with `sdiob_bus=1`)
 
 ## 10. Pi 4: can the 250 MHz base clock be changed
 
-Desk work: no set tag and no sysctl written. In this section **[F]** is FreeBSD 15.1-RELEASE (`releng/15.1-n283696-bb03631fe3b7`) `sys/`; **[L]** is Linux `master` at `4f069ab1ec24`, and **[L-rpi]** the Raspberry Pi kernel fork `rpi-6.12.y` at `8f5f2e158403`; **[W]** is the mailbox property interface page of the `raspberrypi/firmware` wiki and the Raspberry Pi `config.txt` documentation. **[I]** marks an inference from what is cited, not something read.
+Desk work: no set tag and no sysctl written. In this section **[F]** is FreeBSD 15.1-RELEASE (`releng/15.1-n283696-bb03631fe3b7`) `sys/`; **[W]** is the mailbox property interface page of the `raspberrypi/firmware` wiki and the Raspberry Pi `config.txt` documentation. **[I]** marks an inference from what is cited, not something read.
 
 ### Which controller and which clock
 
 - The Wi-Fi chip is on the Arasan controller at `0x7e300000`; the SD card is on EMMC2 at `0x7e340000` ([hardware.md](hardware.md)). With `dtoverlay=mmc` in `config.txt` (read on the board) the node in use is `mmc@7e300000`, driven by `sdhci_bcm0` (`dev.sdhci_bcm.0.%pnpinfo` `name=mmc@7e300000 compat=brcm,bcm2835-mmc`) **[R]**.
-- `mmc@7e300000` and `mmcnr@7e300000` both carry `clocks = <&cprman 0x1c>`, EMMC2 carries `<&cprman 0x33>` (`tests/fixtures/pi4-device-tree.txt`, nodes `0x701c`, `0x7134`, `0x7aec`; the same in `ofwdump -p` on the board) **[R]**. `0x1c` = 28 = `BCM2835_CLOCK_EMMC`, `0x33` = 51 = `BCM2711_CLOCK_EMMC2` (`include/dt-bindings/clock/bcm2835.h:36,62`) **[L]**; the upstream nodes say the same (`bcm283x.dtsi:423-429`, `bcm2711.dtsi:426-432`) **[L]**. Neither node has `clock-frequency` or `max-frequency` **[R]**.
-- In Linux these are two separate clock manager channels, `CM_EMMCCTL` (`0x1c0`) and `CM_EMMC2CTL` (`0x1d0`), each with a 4-bit integer and 8-bit fractional divider and a mux over `gnd`, `xosc`, `testdebug0/1`, `plla_per`, `pllc_per`, `plld_per`, `pllh_aux` (`drivers/clk/bcm/clk-bcm2835.c:116-118,1559-1568,2080-2098`) **[L]**. Which source the firmware selects for EMMC on this board is not established.
+- `mmc@7e300000` and `mmcnr@7e300000` both carry `clocks = <&cprman 0x1c>`, EMMC2 carries `<&cprman 0x33>` (`tests/fixtures/pi4-device-tree.txt`, nodes `0x701c`, `0x7134`, `0x7aec`; the same in `ofwdump -p` on the board) **[R]**: two different clocks. Neither node has `clock-frequency` or `max-frequency` **[R]**.
+- Which source the firmware selects for EMMC on this board is not established.
 
 ### Where 250 MHz comes from in FreeBSD
 
@@ -169,11 +165,8 @@ Desk work: no set tag and no sysctl written. In this section **[F]** is FreeBSD 
 - Read on the board with the module loaded and `bus_hs=1`: `bus_hs_why` `on`, `bus_clock_set` 41666666, log line `bus 4 bit, 41666666 Hz, high speed`, clock control register of `sdhci_bcm0` `0x0307` (divider field 3, so 250/6) **[R]**.
 - Bases that give exactly 50 MHz with a `2n` divider and fit the 8-bit MHz field: 100 MHz (/2) and 200 MHz (/4); 200 MHz also gives 25 MHz (/8) and 400 kHz (/500) exactly **[I]**.
 
-### What Linux does
+### Boot configuration
 
-- Mainline `sdhci-iproc` takes the rate of the device-tree clock as it is, `devm_clk_get_enabled()` and `sdhci_pltfm_clk_get_max_clock()` (`drivers/mmc/host/sdhci-iproc.c:157-164,389`); the file has no `clk_set_rate()` **[L]**.
-- The Raspberry Pi fork drives the same node with `bcm2835-mmc` (`compatible = "brcm,bcm2835-mmc"`, `bcm270x.dtsi:38-60`; Wi-Fi on `mmcnr`, `bcm2711-rpi-4-b.dts:306-311`) **[L-rpi]**. It also reads the rate once, `host->max_clk = clk_get_rate(clk)` (`bcm2835-mmc.c:1452`), uses the same even divider (`:1063-1107`) and offers only `brcm,overclock-50`: a request of 50 MHz or more is replaced by that value in MHz before the divider is chosen (`:1071-1072,1466-1469`) **[L-rpi]**. `dtparam=sdio_overclock` and the `overclock_50` / `sdio_overclock` parameters of the `mmc` and `sdio` overlays set that property (`overlays/README:439-440,3679-3680,4724-4725`); it raises the request, not the base clock **[L-rpi]**.
-- The firmware clock driver registers only clocks that have an entry with `export` in `raspberrypi_clk_variants` (`clk-raspberrypi.c:76-160,481-492`); EMMC has no entry **[L]**. Linux therefore sends no set tag for EMMC. With the same firmware default, Linux on a Pi 4 would also reach 41.67 MHz for a 50 MHz request **[I]**; not read on a Linux system.
 - `config.txt` documents no clock for the SD or SDIO controllers; the documented clock options are `arm_freq`, `core_freq`, `gpu_freq`, `h264_freq`, `isp_freq`, `v3d_freq`, `hevc_freq`, `sdram_freq` and their `_min` forms **[W]**. Which rate and source the firmware programs into EMMC at boot is not documented in what was read.
 
 ### The mailbox interface
@@ -185,7 +178,7 @@ Desk work: no set tag and no sysctl written. In this section **[F]** is FreeBSD 
 
 ### Risks
 
-- The EMMC channel feeds only the Arasan controller; the SD card's EMMC2 is a separate channel and a separate mailbox id **[L]**, so a divider change of EMMC alone should not touch the SD card **[I]**. If the firmware moves EMMC to another source or changes a PLL to reach the rate, every block on that PLL is affected; Linux keeps clocks off `pllc_per` because the firmware changes PLLC on over-temperature or under-voltage without notice (`clk-bcm2835.c:1234-1241`) **[L]**. What the firmware does on a set for EMMC is not established.
+- The SD card's EMMC2 has its own mailbox id, 12 (step 1) **[R]**, so a divider change of EMMC alone should not touch the SD card **[I]**. If the firmware moves EMMC to another source or changes a PLL to reach the rate, every block on that PLL is affected. What the firmware does on a set for EMMC is not established.
 - `sdhci` keeps `max_clk` from attach (`sdhci.c:916`), so after a later change FreeBSD computes every divider against 250 MHz: at a real 200 MHz a request for 50 MHz gives 33.3 MHz, 25 MHz gives 20 MHz, and `bus_clock_set` reports values that are not on the wire **[I]**. All of them lower, so within the card's range, but wrong.
 - `sdhci_set_clock()` stops the card clock before it changes the divider (`sdhci.c:422-424`) **[F]**; a base change from outside has no such step. What a change does to a transfer in flight is not covered by anything read here **[U]**.
 
@@ -195,7 +188,7 @@ Desk work: no set tag and no sysctl written. In this section **[F]** is FreeBSD 
 
 - Kernel driver: `bcm_sdhci_attach()` would send the set tag for `conf->clock_id` before the get at `bcm2835_sdhci.c:243`; the existing code then puts 200 MHz into the capability word. The board rules allow no other kernel on the Pi 4, so this route cannot be tried there.
 - Module: it can send the tag (`bcm2835_mbox_property()`), but `sdhci_bcm0` keeps 250 MHz in `max_clk`. The module would have to ask the bridge for 62.5 MHz to get 50 MHz on the wire, translate every other clock the same way, and `hw.cywfm.bus_clock_set` would show the assumed value. That needs code in `cywfmClockSelect()` and a tunable, off by default; not written.
-- Boot configuration: no documented `config.txt` option. `sdio_overclock` and `overclock_50` exist only for the Raspberry Pi Linux driver and raise the request, not the base.
+- Boot configuration: no documented `config.txt` option **[W]**.
 
 ### Board check, with the owner's agreement
 

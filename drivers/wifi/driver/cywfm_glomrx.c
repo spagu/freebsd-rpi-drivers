@@ -146,7 +146,7 @@ cywfmGlomRx(struct cywfmSoftc *sc, const struct cywfmSdpcmHdr *hdr,
 
 	if (buf == NULL)
 		return (0);
-	/* The table runs from the end of both headers, as [L] and [O]. */
+	/* The table runs from the end of both headers (docs/glom.md). */
 	res = cywfmGlomDescParse(frame + CYWFM_SDPCM_HDR_LEN,
 	    hdr->len - CYWFM_SDPCM_HDR_LEN, &desc);
 	if (res != CYWFM_GLOM_OK) {
@@ -191,7 +191,7 @@ cywfmGlomRx(struct cywfmSoftc *sc, const struct cywfmSdpcmHdr *hdr,
 	for (i = 0; i < desc.count; i++) {
 		sc->rxGlomSub = (uint8_t)(i + 1);
 		sub = cywfmGlomSubv[i].hdr;
-		/* Credits of the superframe, as [L]; a subframe's are not. */
+		/* The superframe's credits count; a subframe's are not read. */
 		sub.window = super.window;
 		sub.fcMask = super.fcMask;
 		cywfmRxDispatch(sc, &sub, buf + cywfmGlomSubv[i].off,

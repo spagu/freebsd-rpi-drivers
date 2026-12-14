@@ -40,7 +40,7 @@ Callers of `cywfmWlVapHold()` and what they mean by "the vap":
 | `cywfm_event.c` | `cywfmEventParse()` | fills `ifIdx`, `bssIdx`, `bcdcIf`; no one reads them | unchanged; step 0 logs a non-zero value once per type |
 | `cywfm_event.h`, `cywfm_event.c` | defines, `cywfmEventMaskAp()` | no `CYWFM_E_IF` (54) define; the name exists in `cywfmEventName()` | `CYWFM_E_IF` 54 always in the mask (creation can happen in either mode) |
 | `cywfm_evhandlers.c` | `cywfmEvDispatch()`, `cywfmEvAssoc()` | every event to the one state machine; `cywfmEvAssoc()` picks AP or station by the vap's mode | look up `ev.bssIdx` in the map: STA entry → `cywfmAssocEvent()`; AP entry → `cywfmApEvent()`; IF → `cywfmIfaceEvent()`; unknown → log, drop. Scan results: no change (they belong to the scanning interface, always 0) |
-| `cywfm_evhandlers.c` | `cywfmEventMask()` | one mask, AP bits added while the BSS runs | unchanged (`event_msgs` is global, Linux sets it on the primary **[L]**); the AP stop must keep the station mask, which it does |
+| `cywfm_evhandlers.c` | `cywfmEventMask()` | one mask, AP bits added while the BSS runs | unchanged (`event_msgs` is global and set on interface 0); the AP stop must keep the station mask, which it does |
 | `cywfm_events.c` | `cywfmEvInput()`, queue | none | no change; the queue holds `ifIdx`/`bssIdx` already |
 
 ### 1.3 Data path
@@ -60,7 +60,7 @@ Callers of `cywfmWlVapHold()` and what they mean by "the vap":
 | File | Function | Assumes | Must change |
 | --- | --- | --- | --- |
 | `cywfm_keys.c` | `struct cywfmKeyOp`, `cywfmKeyQueue()`, `cywfmKeyPut()` | no interface in the entry | `ifIdx`, `bssIdx` from the vap's entry |
-| `cywfm_keys.c` | `cywfmKeyRun()` | `cywfmVarSet(sc, "wsec_key", ...)`; a pairwise key opens the one port and gate | `cywfmVarSetIf(sc, ifIdx, bssIdx, "wsec_key", ...)` (prefixed for bsscfg ≠ 0, as Linux `send_key_to_dongle()` **[L]**); port and gate of that interface |
+| `cywfm_keys.c` | `cywfmKeyRun()` | `cywfmVarSet(sc, "wsec_key", ...)`; a pairwise key opens the one port and gate | `cywfmVarSetIf(sc, ifIdx, bssIdx, "wsec_key", ...)` (prefixed for bsscfg ≠ 0; that the firmware takes it so is **[U]**, B5); port and gate of that interface |
 | `cywfm_keys.c` | `cywfmKeysIoctl()`, `cywfmKeysVap()` | per vap already | no change |
 | `cywfm_keygroup.c` | `cywfmKeysGroupSend()` | `wsec_key` on interface 0 | an interface argument (WEP join on 0, AP start on the AP's) |
 
@@ -91,7 +91,7 @@ Callers of `cywfmWlVapHold()` and what they mean by "the vap":
 | --- | --- | --- | --- |
 | `cywfm_ap.c` | globals `cywfmAp`, `cywfmApUp`, `cywfmApGenNo`, `cywfmApChan` | one BSS | unchanged (one AP at most) plus the AP's `ifIdx`/`bssIdx` |
 | `cywfm_ap.c` | `cywfmApNewState()`, `cywfmApStart()` | start before the parent, from the vap's `iv_bss` | start after the parent on the RUN that follows `create_ibss` (multi-vap.md 3.3 item 5) |
-| `cywfm_apcfg.c`, `cywfm_wlapcfg.c` | `cywfmApRun()`, `cywfmWlApConfig()`, `cywfmWlApConfigStop()` | all steps on interface 0, `DOWN` and `apsta 0` in the start, `DOWN`/`SET_AP 0`/`UP` in the stop | a `secondary` flag in the plan: start without `DOWN` and `apsta 0`; stop = `closednet 0` skipped (bsscfg 0 only in Linux **[L]**), empty `SET_SSID`, `mpc 1`, saved values back; per-BSS names prefixed (multi-vap.md 1.3); `cywfmApRun()` sends on the AP interface |
+| `cywfm_apcfg.c`, `cywfm_wlapcfg.c` | `cywfmApRun()`, `cywfmWlApConfig()`, `cywfmWlApConfigStop()` | all steps on interface 0, `DOWN` and `apsta 0` in the start, `DOWN`/`SET_AP 0`/`UP` in the stop | a `secondary` flag in the plan: start without `DOWN` and `apsta 0`; stop = `closednet 0` skipped (bsscfg 0 only), empty `SET_SSID`, `mpc 1`, saved values back; per-BSS names prefixed (multi-vap.md 1.3); `cywfmApRun()` sends on the AP interface |
 | `cywfm_apkick.c` | `cywfmApCmdSend()`, `cywfmApKickNow()`, `cywfmApSendMgmt()` | interface 0; the `ic_send_mgmt` hook decides by the node's vap | the AP interface; the hook is already per node, no change there |
 | `cywfm_apsta.c` | `cywfmApEvent()` and the join/leave helpers | the held vap is the AP | the AP entry |
 | `cywfm_ap.c` | `cywfmApVapCheck()` | refuses `CLONE_BSSID` and a MAC other than `ic_macaddr` | unchanged for an AP on bsscfg 0; skipped for the second vap |
@@ -112,7 +112,7 @@ Callers of `cywfmWlVapHold()` and what they mean by "the vap":
 
 - **`driver/cywfm_iface.c` (new, about 200 lines)**:
   - the interface table (`cywfmIfaceAttach()`, `Detach()`);
-  - `cywfmIfaceCreate(sc, ap, mac, &ifIdx, &bssIdx)` (versions in Linux order, wait on a condition with 1500 ms timeout, under a leaf mutex);
+  - `cywfmIfaceCreate(sc, ap, mac, &ifIdx, &bssIdx)` (versions 1, 2, then 3, wait on a condition with 1500 ms timeout, under a leaf mutex);
   - `cywfmIfaceRemove()`;
   - `cywfmIfaceEvent()` (the IF handler from the event task);
   - `cywfmIfaceByBss()`, `cywfmIfaceByIf()`.
@@ -187,10 +187,10 @@ Compiled on the Pi 4 with FreeBSD 15.1-RELEASE-p7 GENERIC after each step, 0 err
 | receive | unknown index dropped | as designed (`rx_drop.no_if`); a frame the BCDC parser refuses is counted on slot 0's interface as before | step 0 logs such an index |
 | keys | `ifIdx`, `bssIdx` in the key entry (step 5) | the entry carries its slot for the gate and the port; a key set on the second vap is refused with a log line, a delete is taken without a command | `wsec_key` still goes to bsscfg 0 until step 5 |
 | events | routed by `bssIdx` (step 5) | an event of the second interface's bsscfg, or of any bsscfg but 0 while slot 1 is reserved, is dropped with a log line; IF events go to `cywfm_ifacefw.c` | nothing on bsscfg 1 may reach the station's state machine before step 5 |
-| removal | `mpc 1` before `interface_remove` (Linux) | not sent | no BSS ever starts on interface 1 in step 3, so `mpc` was never set to 0 there; step 5 adds it with the stop |
-| IF event | none | an event with the NOIF flag is ignored, as Linux; the role is logged, not checked | none |
-| `interface_create` v3 | layout only | `len`, `fixed_len`, `wlc_index`, BSSID, `if_index` sent as 0, as Linux's zeroed structure | unverified, probe B1 |
-| `interface_create` version | Linux's order | Linux's order, or one version forced by `hw.cywfm.iface_create_ver` (*live*) | cheap alternative for the first board run |
+| removal | `mpc 1` before `interface_remove` | not sent | no BSS ever starts on interface 1 in step 3, so `mpc` was never set to 0 there; step 5 adds it with the stop |
+| IF event | none | an event with the NOIF flag is ignored; the role is logged, not checked | none |
+| `interface_create` v3 | layout only | `len`, `fixed_len`, `wlc_index`, BSSID, `if_index` sent as 0 | unverified, probe B1 |
+| `interface_create` version | 1, 2, then 3 | that order, or one version forced by `hw.cywfm.iface_create_ver` (*live*) | cheap alternative for the first board run |
 | address read back | `fw_get=cur_etheraddr@1` | also read by the driver after the IF event, on the new interface with the prefix, and logged | probe B2 in the creation log |
 | files | `cywfm_iface.c` | `cywfm_iface.c` (life cycle), `cywfm_ifacefw.c` (requests, IF wait), `cywfm_ifacerule.c` (combinations, refusal of `RUN`); entry state in `cywfm_ifstate.c` | file size |
 | second vap down | `iv_newstate` refuses `RUN` | every state but `INIT` is refused (`EOPNOTSUPP`, one log line); the slot is kept in `struct cywfmVap` | net80211 still marks the interface running on `up`, and sends the radio `UP` through `ic_parent` if `wlan0` is down |
@@ -223,7 +223,7 @@ Compiled on the Raspberry Pi Zero 2 W with FreeBSD 15.1-RELEASE-p7 GENERIC after
 | AP channel setting | none | a fixed `channel` is still required on `wlan1` (its value is not used while the station runs) | without one net80211's restarts would scan |
 | follow | AP `INIT` then `SCAN` | as designed, queued from a task under the com lock after checking the station is still in `RUN`; also when the BSS was not started (a start that never came) | none |
 | join rules | while an AP exists | while a second vap exists, `hw.cywfm.ap2_sta_override=0` sends `pm`/`roam_off` (B10), `ap2_stop_on_move=0` leaves the BSS to the firmware (B7) | variants the design leaves open |
-| secondary start | no `DOWN`, `apsta 0` | also no `SET_REGULATORY` (it is the radio's); `SET_INFRA` 1, `SET_AP` 1, `chanspec`, `UP` on the access point's interface as Linux; `auth`, `wsec`, `wpa_auth`, `mfp` always as `bsscfg:` variables (`ap_sec_vars` is ignored there); `wme_bss_disable`, `chanspec`, `mpc`, offloads, `closednet`, `ap_isolate` plain on the interface (the design's list) | multi-vap.md 1.3, 1.4 |
+| secondary start | no `DOWN`, `apsta 0` | also no `SET_REGULATORY` (it is the radio's); `SET_INFRA` 1, `SET_AP` 1, `chanspec`, `UP` on the access point's interface; `auth`, `wsec`, `wpa_auth`, `mfp` always as `bsscfg:` variables (`ap_sec_vars` is ignored there); `wme_bss_disable`, `chanspec`, `mpc`, offloads, `closednet`, `ap_isolate` plain on the interface (the design's list) | multi-vap.md 1.3, 1.4 |
 | secondary stop | empty `SET_SSID`, `mpc` 1, saved values | as designed; `mpc` 1 behind `hw.cywfm.ap2_mpc_stop` (1); the offloads and `mfp` are read once on the access point's interface (again when the interface of the start changes); the station offloads (`hw.cywfm.arp_offload` and the others) are switched off before that read and queued on again after the stop ([fw-offloads.md](fw-offloads.md) section 2, compiled, never run) | `mpc` with two interfaces is unverified |
 | removal | `mpc` 1 before `interface_remove` | not sent there: the vap goes to `INIT` before the removal, and that stop sends it | none |
 | keys | `ifIdx`, `bssIdx` in the entry | `cywfmIfTarget()` gives slot, interface and bsscfg; the refusal of step 3 is gone. A vap without a slot whose record says second (being created, or detached after its slot was cleared: net80211 deletes its keys in `ieee80211_vap_detach()`) takes slot 1's indexes while they are mapped, and its keys are dropped (success for net80211) once they are not: never bsscfg 0 | none |

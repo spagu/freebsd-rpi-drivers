@@ -6,7 +6,6 @@ Specification of the chip side of bus power saving: the save/restore engine of t
 
 | Mark | Meaning |
 | --- | --- |
-| **[L]** | from the Linux driver `drivers/net/wireless/broadcom/brcm80211/brcmfmac` (`master`): `sdio.c`, `sdio.h`, `chip.c`, `include/chipcommon.h`, `include/brcm_hw_ids.h` |
 | **[O]** | from the OpenBSD driver `sys/dev/ic/bwfm.c`, `bwfmreg.h`, `sys/dev/sdmmc/if_bwfm_sdio.c` (`master` of the source mirror) |
 | **[R]** | measured on a board |
 | **[U]** | unverified: to be checked on the chip, with the probe given in section 9 |
@@ -15,51 +14,50 @@ Facts only, no code taken over. Register offsets are bytes; backplane registers 
 
 ## 1. What the engine is
 
-- The chips have an always-on part beside the SDIO core. When the host clears the keep-SDIO-on bit (KSO) of the sleep control register and nothing else in the chip asks for a clock, the save/restore engine stores the state of the cores and powers them down; a later write that sets KSO goes to that always-on part and wakes the chip ("1st KSO write goes to AOS wake up core if device is asleep", `brcmf_sdio_kso_control()`) **[L]**.
-- Linux puts the bus to sleep this way only on chips where the engine is set up (`sr_enabled`); elsewhere its "sleep" only drops the HT clock request (`brcmf_sdio_bus_sleep()`, `brcmf_sdio_htclk()`) **[L]**.
+- When the host clears the keep-SDIO-on bit (KSO) of the sleep control register, the chip goes to sleep; a later write that sets KSO wakes it. On the Pi 4 every sleep and wake of the module took (section 9) **[R]**. That the engine stores the state of the cores and powers them down meanwhile is **[U]** (P7).
 - OpenBSD sets the engine up the same way (`bwfm_sdio_preinit()`, flag `sc_sr_enabled`) but never clears KSO: it sets the bit once at attach for SDIO cores of revision 12 and later and leaves it on; there is no bus sleep in `bwfm(4)` **[O]**.
-- `cywfm` does the set-up of both drivers and the sleep of Linux, with its own state machine driven by the poll thread (section 4). Without `hw.cywfm.bus_sleep` nothing of this runs and the module behaves as before.
+- `cywfm` does the set-up as OpenBSD does and clears KSO itself, with its own state machine driven by the poll thread (section 4). Without `hw.cywfm.bus_sleep` nothing of this runs and the module behaves as before.
 
 ## 2. Which chips have it, and how that is read
 
-Both drivers decide per chip number, after reading the PMU revision (`bwfm_chip_sr_capable()` **[O]**, `brcmf_chip_sr_capable()` **[L]**):
+OpenBSD decides per chip number, after reading the PMU revision (`bwfm_chip_sr_capable()` **[O]**), and `cywfm` does the same:
 
-1. Chip common capabilities (offset `0x04`), bit 28 (`0x10000000`): a PMU is present. Then the PMU capabilities (offset `0x604`) hold the PMU revision in bits 0-7. Both read at chip attach **[O] [L]**.
-2. A PMU revision below 17 has no engine **[O] [L]**.
-3. Where the PMU registers are: in a PMU core of its own (core ID `0x827`) when the chip common revision is 35 or later and the extended capabilities (offset `0xac`) have bit 6 (`0x40`, always-on bus present); otherwise in the chip common core (`bwfm_chip_get_pmu()`, `brcmf_chip_get_pmu()`) **[O] [L]**. Neither chip of these boards lists a PMU core in its EROM: the core lists end with chip common, 802.11, CPU, SDIO (and PCIe2 or SOCRAM) and two wrappers ([R], every load log), so the PMU registers are in chip common at `0x18000000` on both.
+1. Chip common capabilities (offset `0x04`), bit 28 (`0x10000000`): a PMU is present. Then the PMU capabilities (offset `0x604`) hold the PMU revision in bits 0-7. Read at chip attach **[O]**.
+2. A PMU revision below 17 has no engine **[O]**.
+3. Where the PMU registers are: in a PMU core of its own (core ID `0x827`) when the chip common revision is 35 or later and the extended capabilities (offset `0xac`) have bit 6 (`0x40`, always-on bus present); otherwise in the chip common core (`bwfm_chip_get_pmu()`) **[O]**. Neither chip of these boards lists a PMU core in its EROM: the core lists end with chip common, 802.11, CPU, SDIO (and PCIe2 or SOCRAM) and two wrappers ([R], every load log), so the PMU registers are in chip common at `0x18000000` on both.
 4. Per chip:
 
 | Chip | Board | Register read | Engine there when | Source |
 | --- | --- | --- | --- | --- |
-| CYW43455, chip `0x4345` (17221) rev 6 | Pi 4, Pi 5 | PMU chip control 3: write 3 to the index register `0x650`, read the value at `0x654` | bit 2 (`0x4`) set | **[O] [L]** |
-| 43430, chip 43430 (`0xa9a6`) rev 1 | Zero 2 W | chip common save/restore control 1 at `0x508` | any value other than 0 | **[O] [L]** |
+| CYW43455, chip `0x4345` (17221) rev 6 | Pi 4, Pi 5 | PMU chip control 3: write 3 to the index register `0x650`, read the value at `0x654` | bit 2 (`0x4`) set | **[O] [R]** |
+| 43430, chip 43430 (`0xa9a6`) rev 1 | Zero 2 W | chip common save/restore control 1 at `0x508` | any value other than 0 | **[O] [R]** |
 
-- Linux reads this after function 2 is ready, at the point where it would otherwise restore the saved clock request (`brcmf_sdio_download_firmware()` end) **[L]**; OpenBSD the same in `bwfm_sdio_preinit()` **[O]**. `cywfm` reads it at the same point, just before the poll thread starts.
+- OpenBSD reads this after function 2 is ready, in `bwfm_sdio_preinit()` **[O]**. `cywfm` reads it at the same point, just before the poll thread starts.
 - Chip revision 6 of the CYW43455 and revision 1 of the 43430 are the ones these boards carry ([R], `chip 17221 rev 6`, `chip 43430 rev 1` in the load logs). The bit and the register are set on the CYW43455 (Pi 4 and Pi 5) and 0 on the 43430 (Zero 2 W), where the module keeps the HT clock forced (section 9) **[R]**.
-- The SDIO core is revision 21 on both chips ([R], load logs); KSO exists from revision 12 (`brcmf_sdio_kso_init()` **[L]**, `bwfm_sdio_attach()` **[O]**).
-- Linux reserves the last 64 KB of RAM on the 43430 for the engine when it reads the firmware's shared area (`srsize`, `brcmf_chip_socram_ramsize()`) **[L]**. `cywfm` reads the shared area only for the firmware's trap record after a halt (`hw.cywfm.fault`, [error-recovery.md](error-recovery.md)), not for this; the NVRAM still goes to the end of RAM as Linux places it **[L]**.
+- The SDIO core is revision 21 on both chips ([R], load logs); KSO exists from revision 12 (`bwfm_sdio_attach()` **[O]**).
+- `cywfm` reads the firmware's shared area only for the trap record after a halt (`hw.cywfm.fault`, [error-recovery.md](error-recovery.md)). It places the NVRAM at the end of RAM, and the firmware starts with it on all three boards **[R]**.
 
 ## 3. Registers and bits
 
 | Register | Where | Bits used | Use | Source |
 | --- | --- | --- | --- | --- |
-| chip clock control/status | function 1, `0x1000e` | `0x01` force ALP, `0x02` force HT, `0x08` ALP request, `0x10` HT request, `0x20` ignore the chip's requests, `0x40` ALP running, `0x80` HT running | without the engine: HT requested and forced (`cywfmHtClock()`). With the engine: `0x02` alone, the chip's own requests no longer ignored | **[O] [L]** |
-| wake-up control | function 1, `0x1001e` | `0x02` HT wait (`0x01` ALP wait is for low-power chips, not these) | read, bit 1 set, written back: a wake waits for the HT clock | **[O] [L]** |
-| sleep control/status | function 1, `0x1001f` | `0x01` KSO, `0x02` device on | wake: write `0x01`, read back until both bits are set. Sleep: write `0x00`, read back until bit 0 is clear; bit 1 may stay set a while | **[O] [L]** |
-| vendor card capability | function 0, `0xf0` | `0x02` CMD14 supported, `0x04` CMD14 extension (`0x08` "no decode" only on 43751, 43752, 43012) | written `0x06` at set-up | **[O] [L]** |
-| chip common capabilities | backplane, chip common + `0x04` | bit 28 PMU | probe | **[O] [L]** |
-| extended capabilities | chip common + `0xac` | bit 6 always-on bus | where the PMU is | **[O] [L]** |
-| PMU capabilities | PMU + `0x604` | bits 0-7 revision | probe | **[O] [L]** |
-| PMU chip control index / value | PMU + `0x650` / `0x654` | index 3, bit 2 of the value | probe, CYW43455 | **[O] [L]** |
-| save/restore control 1 | chip common + `0x508` | whole word | probe, 43430 | **[O] [L]** |
+| chip clock control/status | function 1, `0x1000e` | `0x01` force ALP, `0x02` force HT, `0x08` ALP request, `0x10` HT request, `0x20` ignore the chip's requests, `0x40` ALP running, `0x80` HT running | without the engine: HT requested and forced (`cywfmHtClock()`). With the engine: `0x02` alone, the chip's own requests no longer ignored | **[O]** |
+| wake-up control | function 1, `0x1001e` | `0x02` HT wait (`0x01` ALP wait is for low-power chips, not these) | read, bit 1 set, written back: a wake waits for the HT clock | **[O]** |
+| sleep control/status | function 1, `0x1001f` | `0x01` KSO, `0x02` device on | wake: write `0x01`, read back until both bits are set. Sleep: write `0x00`, read back until bit 0 is clear; bit 1 may stay set a while | **[O]** |
+| vendor card capability | function 0, `0xf0` | `0x02` CMD14 supported, `0x04` CMD14 extension (`0x08` "no decode" only on 43751, 43752, 43012) | written `0x06` at set-up | **[O]** |
+| chip common capabilities | backplane, chip common + `0x04` | bit 28 PMU | probe | **[O]** |
+| extended capabilities | chip common + `0xac` | bit 6 always-on bus | where the PMU is | **[O]** |
+| PMU capabilities | PMU + `0x604` | bits 0-7 revision | probe | **[O]** |
+| PMU chip control index / value | PMU + `0x650` / `0x654` | index 3, bit 2 of the value | probe, CYW43455 | **[O]** |
+| save/restore control 1 | chip common + `0x508` | whole word | probe, 43430 | **[O]** |
 
-Order of the set-up (both drivers): wake-up control, vendor card capability, clock control `0x02` **[O] [L]**. Linux additionally writes the ALP request before a sleep when the clock control register holds no request or force bit (bits 0-4 all 0); with the set-up value `0x02` this never applies, and `cywfm` keeps the check **[L]**.
+Order of the set-up (OpenBSD, and `cywfm`): wake-up control, vendor card capability, clock control `0x02` **[O]**. `cywfm` also writes the ALP request before a sleep when the clock control register holds no request or force bit (bits 0-4 all 0); after the set-up value `0x02` this never happens.
 
-Timing in Linux: after the wake write it waits 2-3 ms before the first read; between later tries 50 us, for up to 1 s in total (`KSO_WAIT_US`, `PMU_MAX_TRANSITION_DLY`); it gives up after more than 5 failed register accesses in a row **[L]**. What CMD14 does on the bus is not said by either driver; neither sends a CMD14, both only announce the support **[O] [L]**.
+Timing: the module's wake reads 2 ms apart and sleep reads 50 us apart (section 4) were enough in every board run, with `bus_wake_timeouts` and `bus_sleep_fails` 0 (section 9) **[R]**. OpenBSD sends no CMD14 and only announces the support **[O]**; so does `cywfm`.
 
 ## 4. The state machine
 
-Pure code in `driver/cywfm_sleep.c` (host tests in `tests/test_sleep.c`); the register access in `driver/cywfm_sleepbus.c` and `driver/cywfm_srsetup.c`. The poll thread drives it; nothing in Linux runtime power management is a model for it.
+Pure code in `driver/cywfm_sleep.c` (host tests in `tests/test_sleep.c`); the register access in `driver/cywfm_sleepbus.c` and `driver/cywfm_srsetup.c`. The poll thread drives it.
 
 States: **awake** (KSO set) and **asleep** (KSO cleared, or a sleep that may have taken). A flag **on** says whether sleeping is allowed; it starts as the result of the set-up and goes off for good after the first failure.
 
@@ -82,10 +80,9 @@ Sleep: if needed the ALP request, then write `0x00` to the sleep register and re
 
 ## 5. What the 10 ms poll does to it, and what card interrupts change
 
-- Linux sleeps the bus only together with card interrupts: in save/restore mode its watchdog does no polling at all (`brcmf_sdio_bus_watchdog()`: the poll branch runs only without `sr_enabled`) and the chip's interrupt brings the host back **[L]**. Its idle time is 1 watchdog tick of 10 ms (`BRCMF_IDLE_INTERVAL`, `BRCMF_WD_POLL`) **[L]**.
 - Without the card interrupt (`hw.cywfm.card_intr` 0, or a board whose profile does not turn it on: every board but the Pi 4 Model B) `cywfm` polls ([kernel-stacks.md](kernel-stacks.md)). Reading the SDIO core's interrupt status needs the backplane, which a sleeping chip does not serve, so every look wakes the chip. Polling a sleeping chip every 10 ms would wake it 100 times a second and save nothing. Hence the separate check interval: asleep, the thread looks only every `bus_sleep_check_ms`, and goes back to sleep at once when nothing is waiting.
 - The price is latency of what the chip starts: a received frame or an event waits in the chip up to one check interval (100 ms by default) when the chip was asleep. What the host starts (a command, a packet) wakes the chip at once. Whether the firmware's receive buffering holds a burst for 100 ms without loss is **[U]** (P6).
-- With card interrupts (`hw.cywfm.card_intr=1`; joined with bus sleep, compiled for `mmcbr`, never run): the interrupt wakes the poll thread, and `cywfmBusSleepBefore()` passes "the chip signalled" as work to `cywfmSleepSmBefore()`, so a sleeping chip is woken at once, as for a command, instead of at the next look; the state machine is unchanged. The signal is `cywfmCardIntrDue()` in `cywfm_cardintr.c`: true when the wait before this round ended on a card interrupt or one came since. A round started this way counts as active (the idle time starts again), so the chip sleeps again only after `bus_sleep_idle_ms`. The check interval can then be long (up to 10000 ms), and the latency of what the chip starts becomes the wake time (tries 2 ms apart, section 4; how many a wake takes is **[U]**) rather than up to one check interval. On `sdiob` (Pi 5) there is no card interrupt and nothing changes. Whether a chip with KSO cleared raises the card interrupt at all is implied by Linux, which depends on it; **[R]** on the Pi 4 (P5, section 9).
+- With card interrupts (`hw.cywfm.card_intr=1`; run together with bus sleep on the Pi 4): the interrupt wakes the poll thread, and `cywfmBusSleepBefore()` passes "the chip signalled" as work to `cywfmSleepSmBefore()`, so a sleeping chip is woken at once, as for a command, instead of at the next look; the state machine is unchanged. The signal is `cywfmCardIntrDue()` in `cywfm_cardintr.c`: true when the wait before this round ended on a card interrupt or one came since. A round started this way counts as active (the idle time starts again), so the chip sleeps again only after `bus_sleep_idle_ms`. The check interval can then be long (up to 10000 ms), and the latency of what the chip starts becomes the wake time (tries 2 ms apart, section 4; how many a wake takes is **[U]**) rather than up to one check interval. On `sdiob` (Pi 5) there is no card interrupt and nothing changes. A chip with KSO cleared raises the card interrupt (Pi 4, P5, section 9) **[R]**.
 - Defaults: with the card interrupt off (`card_intr` 0, or -1 on a board whose profile has it off) nothing sets the signal, so bus sleep behaves as without the card interrupt; with `bus_sleep` 0 the hooks return before they read it, so the card interrupt behaves as with the card interrupt alone.
 
 ## 6. Relation to 802.11 power save (`hw.cywfm.pm`)

@@ -6,7 +6,6 @@ Design for a second interface on one chip: `wlan0` stays a client of the upstrea
 
 | Mark | Meaning |
 | --- | --- |
-| **[L]** | Linux `drivers/net/wireless/broadcom/brcm80211/brcmfmac`, `master` from git.kernel.org: `cfg80211.c`, `cfg80211.h`, `core.c`, `core.h`, `fweh.c`, `fweh.h`, `fwil.c`, `fwil_types.h`, `bcdc.c`, `p2p.c`, `feature.c`, `common.c`, `fwsignal.c` |
 | **[O]** | OpenBSD `sys/dev/ic/bwfm.c` (`master`) |
 | **[S]** | FreeBSD 15.1 sources, `/usr/src/sys/net80211` on the Pi (`15.1-RELEASE-p7`); `proto.c` means `ieee80211_proto.c` and so on, numbers are lines of that tree. `ifconfig` from the public `releng/15.1` mirror (`sbin/ifconfig/ifieee80211.c`). Exports checked with `nm /boot/kernel/wlan.ko` |
 | **[R]** | this repo (code or a board run) |
@@ -20,8 +19,8 @@ Feasible on stock GENERIC, no kernel patch. Station on bsscfg 0 / interface 0 (t
 
 ### 1.1 Creating the second interface
 
-- **Route.** Linux `brcmf_cfg80211_add_iface()` sends station and AP types to `brcmf_apsta_add_vif()`, and only P2P types to `brcmf_p2p_add_vif()` **[L]**. A plain AP beside a station never uses `p2p_ifadd`, `p2p_disc` or `apsta 1`. Linux sends `apsta 1` only in `brcmf_p2p_set_firmware()` (DOWN, `apsta` 1, UP, for the P2P device) **[L]**. `cywfm` needs no P2P.
-- **`interface_create`** is a **GET_VAR** (262), not a set: the name, NUL, then the request structure, on interface 0 without a `bsscfg:` prefix (`brcmf_cfg80211_request_ap_if()`) **[L]**. Linux tries version 1, then version 2, each blindly. If both fail it reads the version (a bsscfg integer query of `interface_create` with input 0) and sends version 3 only if the answer is 3 **[L]**. The answer to a successful request is not used; the IF event confirms.
+- **Route.** A plain AP beside a station needs no P2P interface: no `p2p_ifadd`, `p2p_disc` or `apsta 1` **[U]** (A1, B1). `cywfm` needs no P2P.
+- **`interface_create`** is a **GET_VAR** (262), not a set: the name, NUL, then the request structure, on interface 0 without a `bsscfg:` prefix. `cywfm` tries version 1, then version 2. If both fail it reads the version (a bsscfg integer query of `interface_create` with input 0) and sends version 3 only if the answer is 3 (`driver/cywfm_ifacefw.c`). That the firmware takes the request this way is **[U]** (B1). The answer to a successful request is not used; the IF event confirms.
 
 | Version | Size | Layout (little endian, natural alignment) | Type field |
 | --- | --- | --- | --- |
@@ -29,22 +28,22 @@ Feasible on stock GENERIC, no kernel patch. Station on bsscfg 0 / interface 0 (t
 | 2 | 20 | 0 `ver`, 2 pad, 4 `flags`, 8 MAC, 14 `iftype` (8), 15 pad, 16 `wlc_index` | `iftype` 1 AP, 0 station |
 | 3 | 28 | 0 `ver`, 2 `len`, 4 `fixed_len`, 6 `iftype` (8), 7 `wlc_index` (8), 8 `flags`, 12 MAC, 18 BSSID (6), 24 `if_index` (8), 25 pad (3) | as version 2 |
 
-`flags` bit `0x2` (`WL_INTERFACE_MAC_USE`) makes the firmware take the MAC of the request **[L]**. For an AP, version 1 sends `flags` `0x3` and versions 2 and 3 send `flags` `0x2` **[L]** (`cfg80211.c` 270-312). Which version these firmwares take is unknown **[U]** (probe B1).
+`flags` bit `0x2` (`WL_INTERFACE_MAC_USE`) asks the firmware to take the MAC of the request. For an AP, version 1 sends `flags` `0x3` and versions 2 and 3 send `flags` `0x2` (`driver/cywfm_wlif.c`). Whether the firmware honours the bit, and which version these firmwares take, is **[U]** (B1, B2).
 
-- **Older fallback.** When all versions fail, Linux sends a SET_VAR of `bsscfg:ssid` on interface 0 with 40 bytes: bsscfg index (32), SSID length 5, SSID `ssidN`. The index is the first free slot of 0-15 that is not 1, because "bsscfgidx 1 is reserved for legacy P2P" (`brcmf_get_first_free_bsscfgidx()`), so the AP gets bsscfg 2 there **[L]**. The station has no fallback **[L]**. `cywfm` implements the fallback only if B1 shows that no version is taken.
-- **Wait.** Linux waits up to 1500 ms (`BRCMF_VIF_EVENT_TIMEOUT`) for the IF event with action ADD; a timeout gives `EIO` **[L]**.
-- **Which bsscfg.** The station stays on the primary (bsscfg 0, interface 0) and the AP is the added one, as in Linux, where `wlan0` is the primary and `add_iface` makes the AP **[L]**. The firmware chooses the indexes for `interface_create`. Expected: interface 1, bsscfg 1 **[U]** (B1). The driver takes both from the IF event and never assumes them.
-- **MAC address.** Linux derives the second address from the primary with `brcmf_set_vif_sta_macaddr()`: OR `0x02` (locally administered) into byte 0, then XOR byte 3 with `0xa0` on the first call and `0xc0` on the next, alternating **[L]**. An AP always gets the derived address. The firmware echoes the address in the IF event's `addr` field (event message offset 24), and Linux takes it from there for the netdev (`brcmf_add_if()`) **[L]**. Linux never writes `cur_etheraddr` for a secondary interface **[L]**. Reading back `bsscfg:cur_etheraddr` with index 1 shows whether the firmware took the address **[U]** (B2).
-- **Removal.** SET_VAR `bsscfg:interface_remove` with the bsscfg index and no data, sent on the secondary's own interface index, then a wait of 1500 ms for IF action DEL (`brcmf_cfg80211_del_apsta_iface()`). Linux sends `mpc 1` first and no DOWN (`brcmf_cfg80211_del_iface()`) **[L]**.
+- **Older fallback.** If no version is taken, a SET_VAR of `bsscfg:ssid` on interface 0 may create the interface: 40 bytes, bsscfg index (32), SSID length 5, SSID `ssidN`, with bsscfg 1 left free for P2P, so the AP would get bsscfg 2 **[U]**. `cywfm` implements the fallback only if B1 shows that no version is taken.
+- **Wait.** `cywfm` waits up to 1500 ms for the IF event with action ADD (`driver/cywfm_ifacefw.c`); a timeout gives `EIO`. That the firmware answers within that time is **[U]** (B1).
+- **Which bsscfg.** The station stays on the primary (bsscfg 0, interface 0) and the AP is the added one. The firmware chooses the indexes for `interface_create`. Expected: interface 1, bsscfg 1 **[U]** (B1). The driver takes both from the IF event and never assumes them.
+- **MAC address.** `cywfm` derives the second address from the primary's: OR `0x02` (locally administered) into byte 0, then XOR byte 3 with `0xa0` on the first call and `0xc0` on the next, alternating (`cywfmWlIfMac()`, `driver/cywfm_wlif.c`). An AP always gets the derived address. The firmware echoes the address in the IF event's `addr` field (event message offset 24) **[U]** (B1), and the driver takes it from there. The driver never writes `cur_etheraddr` for a second interface. Reading back `bsscfg:cur_etheraddr` with index 1 shows whether the firmware took the address **[U]** (B2).
+- **Removal.** SET_VAR `bsscfg:interface_remove` with the bsscfg index and no data, sent on the secondary's own interface index, then a wait of 1500 ms for IF action DEL. No `DOWN` is sent. Whether the firmware needs `mpc 1` first is **[U]** (B4).
 
 ### 1.2 The IF event (54)
 
-The data after the 48-byte event message is 5 bytes: `ifidx`, `action` (1 add, 2 del, 3 change), `flags` (`0x1` NOIF), `bsscfgidx`, `role` (0 station, 1 AP, 2 WDS, 3 P2P GO, 4 P2P client) (`struct brcmf_if_event`, `fweh.h` 279) **[L]**. Linux handles it in `brcmf_fweh_handle_if_event()`, which does the following **[L]**:
+The data after the 48-byte event message is 5 bytes: `ifidx`, `action` (1 add, 2 del, 3 change), `flags` (`0x1` NOIF), `bsscfgidx`, `role` (0 station, 1 AP, 2 WDS, 3 P2P GO, 4 P2P client) **[U]** (B1). `cywfm` (`cywfmWlIfEventParse()`, `driver/cywfm_wlif.c`, and `driver/cywfm_wlifmap.c`):
 
-- ignores NOIF events that are not for a P2P device;
-- refuses `ifidx` or `bsscfgidx` ≥ 16;
-- on ADD calls `brcmf_add_if()`, which fills `iflist[bsscfgidx]` and `if2bss[ifidx] = bsscfgidx` and takes the address;
-- refuses an ADD for interface 0 that would replace the primary ("ignore IF event").
+- ignores NOIF events;
+- refuses `ifidx` or `bsscfgidx` ≥ 16, and an action other than 1-3;
+- on ADD maps the slot to the event's `ifidx` and `bsscfgidx` and takes the address;
+- refuses an ADD for interface 0 that would replace the primary.
 
 Event 54 is not in `cywfm`'s mask. Its name is in `cywfmEventName()` (`cywfm_event.c` 48) **[R]**.
 
@@ -52,13 +51,13 @@ Event 54 is not in `cywfm`'s mask. Its name is in `cywfmEventName()` (`cywfm_eve
 
 | Path | Where the index goes | Source |
 | --- | --- | --- |
-| command (ioctl) | BCDC command header, `flags` bits 12-15 (`BCDC_DCMD_IF_MASK` `0xf000`) = interface index; Linux puts `ifp->ifidx` there for every command, prefixed or not (`brcmf_fil_cmd_data()`, `brcmf_proto_bcdc_msg()`) | **[L]**; `cywfmBcdcBuild()` writes 0, `cywfmBcdcParse()` reads it back (`CYWFM_BCDC_IF_MASK`) **[R]** |
-| per-BSS variable | `bsscfg:` (7 bytes, no NUL) + name + NUL + bsscfg index (32 bits LE) + value; the plain name for bsscfg 0 (`brcmf_create_bsscfg()`, `fwil.c` 249), and the interface index in the header as above | **[L]** |
-| data, transmit | BDC header byte 2 (`flags2`) bits 0-3 = interface index (`brcmf_proto_bcdc_hdrpush()`) | **[L]**; `cywfmDataTxFrame()` writes 0 **[R]** |
-| data, receive | the same nibble selects the interface through `if2bss` (`brcmf_proto_bcdc_hdrpull()`); unknown index: dropped | **[L]**; `cywfmBdcParse()` reads it, nobody uses it **[R]** |
-| events | event message byte 46 `ifidx`, byte 47 `bsscfgidx`; Linux routes every event except IF by **`bsscfgidx`** (`iflist[emsg.bsscfgidx]`, `brcmf_fweh_event_worker()`) | **[L]**; `cywfmEventParse()` fills `ifIdx`, `bssIdx` and `bcdcIf`, nobody uses them **[R]** |
+| command (ioctl) | BCDC command header, `flags` bits 12-15 (`0xf000`) = interface index | **[U]** (B1); `cywfmBcdcBuild()` writes 0, `cywfmBcdcParse()` reads it back (`CYWFM_BCDC_IF_MASK`) **[R]** |
+| per-BSS variable | `bsscfg:` (7 bytes, no NUL) + name + NUL + bsscfg index (32 bits LE) + value; the plain name for bsscfg 0, and the interface index in the header as above | **[U]** (A5) |
+| data, transmit | BDC header byte 2 (`flags2`) bits 0-3 = interface index | **[U]** (B5); `cywfmDataTxFrame()` writes 0 **[R]** |
+| data, receive | the same nibble names the interface; an unknown index is dropped | **[U]** (B5); `cywfmBdcParse()` reads it, nobody uses it **[R]** |
+| events | event message byte 46 `ifidx`, byte 47 `bsscfgidx`; every event but IF belongs to the bsscfg of byte 47 | **[U]** (B1); `cywfmEventParse()` fills `ifIdx`, `bssIdx` and `bcdcIf`, nobody uses them **[R]** |
 
-The variables Linux sends with the prefix on a secondary are `wsec_key`, `wsec`, `wpa_auth`, `auth`, `mfp`, `ssid`, `bss`, and `interface_remove`. It sends plain names, carried only by the header index, for `chanspec`, `mpc`, `closednet`, `apsta`, and `arp_ol`/`arpoe`/`ndoe` (`brcmf_cfg80211_start_ap()`, `brcmf_configure_wpaie()`) **[L]**. `cywfm` copies this split. Whether the firmware would also accept every per-BSS name with the header index alone is **[U]** and is not relied on.
+On a second interface `cywfm` sends `wsec_key`, `wsec`, `wpa_auth`, `auth`, `mfp` and `interface_remove` with the prefix, and `chanspec`, `mpc`, `closednet` and the offloads with the plain name, carried only by the header index. That the firmware takes each name in this form is **[U]** (B5). `cywfm` does not rely on the header index alone for a per-BSS name.
 
 **What `cywfm` sends, and where it must go once two interfaces exist:**
 
@@ -72,20 +71,20 @@ The variables Linux sends with the prefix on a secondary are `wsec_key`, `wsec`,
 | link (`cywfmLinkRead()`) | `GET_RSSI`, `GET_PHY_NOISE`, `GET_RATE`, `chanspec`, `qtxpower` | station interface |
 | AP start and stop (`cywfm_wlapcfg.c` plan) | `mpc`, offloads, `SET_REGULATORY`, `SET_BCNPRD`, `SET_DTIMPRD`, `DOWN`, `apsta`, `SET_INFRA`, `SET_AP`, `chanspec`, `UP`, security, `SET_SSID`, `closednet`, `ap_isolate`, `wme_bss_disable` | AP interface; on bsscfg 1 without `DOWN` and `apsta 0` (1.4) |
 | stations (`cywfm_apkick.c`) | `SCB_DEAUTHENTICATE_FOR_REASON` (201), `SET_SCB_AUTHORIZE` (121/122) | AP interface |
-| global | `event_msgs`, `country`, `GET_VALID_CHANNELS`, `mcast_list`, `allmulti`, radio `UP`/`DOWN` of `ic_parent`, firmware init | interface 0. Linux sets `event_msgs` on the primary only **[L]**; `mcast_list` per interface **[U]** |
+| global | `event_msgs`, `country`, `GET_VALID_CHANNELS`, `mcast_list`, `allmulti`, radio `UP`/`DOWN` of `ic_parent`, firmware init | interface 0; `mcast_list` per interface **[U]** |
 
 ### 1.4 Starting and stopping the AP on bsscfg 1
 
-`brcmf_cfg80211_start_ap()` sends `DOWN` and `apsta 0` only when `ifidx == 0 || (!RSDB && !MCHAN)` **[L]**. Both chips list `mchan` **[R]**, so for an AP on interface 1 Linux sends neither, and sends everything else of the table in [hostap-firmware.md](hostap-firmware.md), section 2, through the AP's interface: `SET_INFRA` 1, `SET_AP` 1, `chanspec`, `UP`, security, `SET_SSID` **[L]**. The `bss` variable (`{bsscfgidx, enable}`) is used only for P2P GO, never for a plain AP **[L]**. `brcmf_cfg80211_stop_ap()` does not tell a secondary from the primary: it sends empty `SET_SSID`, `DOWN`, `SET_AP` 0, `UP` on the AP's interface **[L]**. That `DOWN` would stop the station's link too **[U]**. For bsscfg 1, `cywfm` stops with the empty `SET_SSID` alone and leaves `SET_AP` as it is until `interface_remove` (probe B6).
+For an AP on interface 1, `cywfm` sends no `DOWN` and no `apsta 0`. It sends everything else of the table in [hostap-firmware.md](hostap-firmware.md), section 2, through the AP's interface: `SET_INFRA` 1, `SET_AP` 1, `chanspec`, `UP`, security, `SET_SSID` (the `secondary` plan of `driver/cywfm_wlapcfg.c`). That the firmware starts a second BSS this way is **[U]** (B5). The `bss` variable (`{bsscfgidx, enable}`) is not used (A4). A stop with `DOWN` would stop the station's link too **[U]**. For bsscfg 1, `cywfm` stops with the empty `SET_SSID` alone and leaves `SET_AP` as it is until `interface_remove` (probe B6).
 
 ### 1.5 Channels, mchan, roaming, power
 
-- **One channel.** `brcmf_setup_ifmodes()` advertises STA+AP with `num_different_channels = 1 + (rsdb || (p2p && mchan))`, and the second channel is only for the STA+P2P combination. STA ≤ 1 and AP ≤ 1 share one channel **[L]**. `BRCMF_FEAT_MCHAN` ("multi-channel for concurrent P2P") is used only there and in the start condition of 1.4 **[L]**. So `mchan` does not mean an AP and a station on two channels.
-- **Station moves.** Linux has no code for an AP that should follow the station, and no CSA. The only text on it is a P2P comment: start the virtual interface on the primary's current channel (`p2p.c` 2091) **[L]**. What the firmware does with a running AP when the station joins another channel (moves the AP, refuses the join, or drops the AP) is **[U]** (B7). **Design:** the driver does not leave this to the firmware. A station join on a channel other than the AP's first stops the AP's BSS, and the AP is restarted on the station's channel once the station reaches RUN (section 3.3).
-- **Roaming.** `roam_off` is set by Linux on the primary only (`brcmf_dongle_roam()`) **[L]**. `cywfm` sends `roam_off 1` with every join by default (`hw.cywfm.roam_off`) **[R]**. While an AP exists, the driver sends 1 whatever the sysctl says, because a firmware roam changes the channel under the AP.
-- **`mpc`.** It is set per call on the interface given. The AP start sends 0 and the stop and interface removal send 1, with no bookkeeping across interfaces (`brcmf_set_mpc()`) **[L]**. `mpc` 0 from the AP start stays until the AP stops; the station path never sends `mpc` **[R]**.
-- **Power save.** Linux has no AP-specific handling of `SET_PM` (`brcmf_cfg80211_set_power_mgmt()`) **[L]**. `cywfm` sends `SET_PM hw.cywfm.pm` (default 0) on each join **[R]**. While an AP exists, the driver sends 0: a sleeping station radio would miss its own clients. Whether the firmware refuses PM anyway is **[U]**.
-- **Flow control.** A second interface needs no firmware signalling: with the default `fcmode` 0, Linux sends no `tlv`, and transmit goes `brcmf_proto_txdata(ifidx)` → header with that index (`fwsignal.c`, `bcdc.c` 333-350) **[L]**. The SDPCM credit and the fifo mask stay shared by both interfaces **[R]**.
+- **One channel.** The station and the AP share one channel. Whether the firmware can run them on two channels is **[U]** (B7); `mchan` in `cap` does not settle it.
+- **Station moves.** What the firmware does with a running AP when the station joins another channel (moves the AP, refuses the join, or drops the AP) is **[U]** (B7). **Design:** the driver does not leave this to the firmware. A station join on a channel other than the AP's first stops the AP's BSS, and the AP is restarted on the station's channel once the station reaches RUN (section 3.3).
+- **Roaming.** `cywfm` sends `roam_off 1` with every join by default (`hw.cywfm.roam_off`) **[R]**. While an AP exists, the driver sends 1 whatever the sysctl says, because a firmware roam changes the channel under the AP.
+- **`mpc`.** It is set per call on the interface given. The AP start sends 0 and the stop sends 1 (`driver/cywfm_wlapcfg.c`); the single AP ran this way on the Pi 4 ([boards.md](boards.md#pi-4-country-access-point-and-monitor-0224-t81)) **[R]**. `mpc` 0 from the AP start stays until the AP stops; the station path never sends `mpc` **[R]**.
+- **Power save.** `cywfm` sends `SET_PM hw.cywfm.pm` (default 0) on each join **[R]**. While an AP exists, the driver sends 0: a sleeping station radio would miss its own clients. Whether the firmware refuses PM anyway is **[U]**.
+- **Flow control.** `cywfm` sends no `tlv`, so firmware signalling stays off, and puts the interface index into the data header of each frame. That a second interface needs nothing more is **[U]** (B5). The SDPCM credit and the fifo mask stay shared by both interfaces **[R]**.
 
 ### 1.6 Chips and pitfalls
 
@@ -96,13 +95,11 @@ The variables Linux sends with the prefix on a secondary are `wsec_key`, `wsec`,
 | `interface_create` | **[U]** B1 | **[U]** B1; RAM is smaller, a refusal with an out-of-memory status is possible **[U]** |
 | bands | 2.4 and 5 GHz **[R]** | 2.4 GHz only **[R]** |
 
-Linux has no quirk for 43430 or 4345 about `apsta` or `interface_create`. The `feature.c` quirks clear `mbss` for 4330 and 43362 only **[L]**.
-
 **Pitfalls:**
 
-- **Bring-up order.** Linux states no required order **[L]**. net80211 imposes one (2.2).
+- **Bring-up order.** net80211 sets it (2.2).
 - **Station disconnect.** A station disconnect must not reach the AP: no `DOWN` from the station path.
-- **Stop delay.** Linux waits 400 ms before stopping an AP ("deauths outstanding") **[L]**. The existing stop keeps that wait.
+- **Stop delay.** `cywfm` waits 400 ms before it stops an AP (`CYWFM_WL_AP_STOP_WAIT_MS`, `driver/cywfm_wlapcfg.h`); the single AP stopped this way on the Pi 4 **[R]**. The stop of a second BSS keeps that wait.
 
 ## 2. FreeBSD net80211 side
 
@@ -112,7 +109,7 @@ Linux has no quirk for 43430 or 4345 about `apsta` or `interface_create`. The `f
 - `ieee80211_vap_setup()` copies `ic_macaddr` into `iv_myaddr` (`ieee80211.c` 577) and sets `IEEE80211_FEXT_UNIQMAC` for either clone flag (615) **[S]**. `ieee80211_vap_attach()` takes the `mac` argument as the interface's address, and `iv_myaddr` follows a later `ifconfig ether` (`freebsd.c` 1131, 1221-1222) **[S]**.
 - **`ic_vap_create` must:**
   - allow exactly two combinations: no vap + one STA or HOSTAP (bsscfg 0, unchanged); and one STA + one HOSTAP (bsscfg 1). It refuses a second vap when the first is HOSTAP, two STAs, two APs, monitor, WDS, IBSS and mesh;
-  - for the second vap, derive the address as Linux does (1.1), or take `wlanaddr` if it is unicast and locally administered;
+  - for the second vap, derive the address by the rule of 1.1, or take `wlanaddr` if it is unicast and locally administered;
   - create the firmware interface before `ieee80211_vap_attach()`, then pass the address the IF event confirms as `mac`, so that `iv_myaddr` is the AP's BSSID (`ieee80211_create_ibss()` uses `iv_myaddr`, `node.c` 363-366) **[S]**;
   - accept `IEEE80211_CLONE_BSSID` for the second vap, since its address is unique anyway;
   - not allow a change of the AP's address after creation.

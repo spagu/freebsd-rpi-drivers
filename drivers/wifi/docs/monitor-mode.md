@@ -14,7 +14,6 @@ The first version of this document was written from sources and read-only chip a
 | Mark | Meaning |
 | --- | --- |
 | **[S]** | FreeBSD 15.1-RELEASE kernel tree, `/root/src151/sys` on the Pi 4 (`conf/newvers.sh` 53-54: `REVISION="15.1"`, `BRANCH="RELEASE"`), read over ssh. Numbers are lines of `sys/net80211`. `monitor.c` means `ieee80211_monitor.c`, and so on |
-| **[L]** | Linux `drivers/net/wireless/broadcom/brcm80211/brcmfmac`, `master` at `4f069ab1ec24`. Facts about the firmware interface only; no code is taken from it |
 | **[O]** | OpenBSD `sys/dev/ic/bwfm.c`, `bwfmreg.h`, `master` at `264cada888a0` |
 | **[R]** | this repo (file and line), the two files of `tools/firmware.list`, or an answer read from a chip by the owner with `hw.cywfm.fw_get` |
 | **[W]** | FreeBSD `releng/15.1` `sys/net80211`, fetched from the web (section 8 only) |
@@ -28,9 +27,7 @@ What the firmware says:
 
 - On the Pi 4 and Pi 5 chip (CYW43455, 7.45.286) the firmware answers "unsupported" (errno 45) to the variables `monitor` and `rtap`, and neither name is a word of its `cap` list.
 - On the Zero 2 W chip (7.45.96.s1) the build tag contains `monitor`, yet `monitor` answers firmware error -23 (unsupported), `rtap` errno 45, and the `cap` list has no such word.
-- The monitor command (107, 108), which `brcmfmac` uses, was settled for the Zero 2 W (section 6, M2): the chip accepts the get and answers 0 (off). The Pi 4 answers the same (0, read twice). That says the command exists in the firmware, not that setting it passes frames; M3 asked that.
-
-What Linux does: `brcmfmac` reaches monitor mode only through the `cap` words `monitor` and `rtap`, and it delivers monitor frames only on the PCIe bus (message ring), never on SDIO. Linux therefore shows no way to hand monitor frames to the host over the BCDC data channel `cywfm` uses.
+- The monitor command (107, 108) was settled for the Zero 2 W (section 6, M2): the chip accepts the get and answers 0 (off). The Pi 4 answers the same (0, read twice). That says the command exists in the firmware, not that setting it passes frames; M3 asked that.
 
 What the chips do:
 
@@ -80,50 +77,15 @@ What the strings do and do not say:
 - The Zero 2 W message sits among the scan messages, so it is an answer of the scan code. Which condition prints it, and whether it concerns the monitor command, is **[U]**.
 - The Zero 2 W build tag names a feature the chip refuses at run time (`monitor` -23). The tag is a build option list; it is not an answer from the chip.
 
-The `fw_get=<name>` read is an iovar read. `brcmfmac` does not use a variable for monitor mode: it reads and sets it with the commands `BRCMF_C_GET_MONITOR` 107 and `BRCMF_C_SET_MONITOR` 108 (`fwil.h` 54-55; `core.c` 702-743) **[L]**. The chip's answer to the variable therefore does not settle the command. `fw_get=<number>` sends only a fixed list of get commands (`getCmds`, `driver/cywfm_fwprobe.c` 27; [sysctl.md](sysctl.md), Commands); 107 is in it. Linux `brcmfmac` sends 107 only through `brcmf_fil_cmd_int_get` (`brcmf_net_mon_open`) and 108 only through `brcmf_fil_cmd_int_set` **[L]**, so the get changes nothing in the firmware. 108 is not in `getCmds` and never will be: it goes out only through `hw.cywfm.mon_set` (section 7).
+The `fw_get=<name>` read is an iovar read. Monitor mode is read and set with the commands `GET_MONITOR` 107 and `SET_MONITOR` 108: both chips answer 107, and frames arrive after 108 (sections 7.5, 8.11) **[R]**. The chip's answer to the variable therefore does not settle the command. `fw_get=<number>` sends only a fixed list of get commands (`getCmds`, `driver/cywfm_fwprobe.c` 27; [sysctl.md](sysctl.md), Commands); 107 is in it. It goes out as a get, without the set flag of the control header (`CYWFM_BCDC_FLAG_SET`, `driver/cywfm_bcdc.h`) **[R]**, so it changes nothing in the firmware. 108 is not in `getCmds` and never will be: it goes out only through `hw.cywfm.mon_set` (section 7).
 
-## 2. What a driver does, and what Linux and OpenBSD do
+## 2. What a driver does, and what OpenBSD does
 
-### 2.1 Linux `brcmfmac` **[L]**
-
-- feature bits
-  - What happens: `cap` is read once; each `strnstr` hit of a word sets a bit: `monitor` sets `BRCMF_FEAT_MONITOR`; `rtap` sets both `BRCMF_FEAT_MONITOR_FLAG` and `BRCMF_FEAT_MONITOR_FMT_RADIOTAP`
-  - Where: `feature.c` 41-43, 230-251
-- per firmware ID
-  - What happens: four PCIe firmware builds (IDs for the 43602, 4366b, 4366c) get `MONITOR` or `MONITOR_FMT_HW_RX_HDR` from a table. No SDIO ID is in it
-  - Where: `feature.c` 96-107
-- what the bits do
-  - What happens: only `MONITOR_FLAG` is tested outside `feature.c`: it adds the monitor interface type to the wiphy and to the interface combinations. `BRCMF_FEAT_MONITOR` is tested nowhere in the files read
-  - Where: `cfg80211.c` 7699-7714, 7730
-- interface
-  - What happens: `brcmf_mon_add_vif()` makes a netdev of type `ARPHRD_IEEE80211_RADIOTAP`, one at most; changing a station to monitor is refused ("currently we do not support this type")
-  - Where: `cfg80211.c` 901-962, 1394-1397
-- enable
-  - What happens: on open: `GET_MONITOR`; if non-zero, error; then `SET_MONITOR` with the value 3. On stop: `SET_MONITOR` 0
-  - Where: `core.c` 702-743
-- frames in
-  - What happens: on PCIe, the receive-complete entry carries a flag "802.11 frame"; such frames go to the monitor interface through `brcmf_netif_mon_rx()`. Only `msgbuf.c` calls it
-  - Where: `msgbuf.c` 62-64, 1207-1217; `core.h` 221
-- frames on SDIO
-  - What happens: the BCDC header read has version, checksum, priority and data offset, and no monitor mark; every frame goes to `brcmf_netif_rx()`. `sdio.c`, `bcmsdh.c`, `bcdc.c` have no monitor path
-  - Where: `bcdc.c` 281-331; `core.c` 502-526
-- header format
-  - What happens: with `MONITOR_FMT_RADIOTAP` the frame is left as the firmware made it; with `MONITOR_FMT_HW_RX_HDR` the firmware's d11 receive header is stripped and an empty radiotap header (length only) is put on; otherwise the same empty header goes on and 4 bytes are cut. Comments say the radiotap fields are still to do
-  - Where: `core.c` 434-473
-- channel
-  - What happens: no operation to set a monitor channel in `cfg80211.c`; `BRCMF_C_SET_CHANNEL` is used only when starting an IBSS or AP
-  - Where: `cfg80211.c` 1909
-- injection
-  - What happens: the monitor netdev's transmit function frees every packet
-  - Where: `core.c` 745-752
-
-So the Linux monitor path is built for PCIe chips with their own firmware builds. For the SDIO chips of this repo it has no receive path and no channel control.
-
-### 2.2 OpenBSD `bwfm(4)` **[O]**
+### 2.1 OpenBSD `bwfm(4)` **[O]**
 
 `bwfm.c` has no monitor mode: its operating modes are station and host AP (`bwfm.c` 492-503, 791-800), `bwfmreg.h` names no monitor command, and the file has no radiotap code. It does pass the promiscuous flag: `bwfm_fwvar_cmd_set_int(sc, BWFM_C_SET_PROMISC, ...)` and the `allmulti` variable at 637-638, with the multicast list as `mcast_list` (615-636).
 
-### 2.3 FreeBSD 15.1 net80211 **[S]**
+### 2.2 FreeBSD 15.1 net80211 **[S]**
 
 | Piece | What 15.1 has | Where |
 | --- | --- | --- |
@@ -139,7 +101,7 @@ So the Linux monitor path is built for PCIe chips with their own firmware builds
 
 A driver with `IEEE80211_C_8023ENCAP` hands 802.3 frames to net80211 (`output.c` 272, 309). A monitor vap needs the other form, 802.11 frames with headers, and this is the form `cywfm` never has: the firmware delivers data frames as 802.3 on the BCDC data channel, and `cywfmDataInput()` passes them to `ieee80211_vap_deliver_data()` (`driver/cywfm_datapath.c` 102-169) **[R]**. Management frames reach the module only as firmware events with parsed fields ([hostap-firmware.md](hostap-firmware.md)), not as frames.
 
-### 2.4 What `cywfm` does **[R]**
+### 2.3 What `cywfm` does **[R]**
 
 - `ic_caps` is `STA | HOSTAP | 8023ENCAP | WPA` (`driver/cywfm_wlan.c` 434-435). No `IEEE80211_C_MONITOR`, so net80211 refuses the mode before the module is asked.
 - If the bit were set, `driver/cywfm_ifacerule.c` 76-80 would still refuse it, printing `cywfm: wlanmode monitor not supported: sta or hostap`. The header comment (line 15) lists monitor among the refused modes; [multi-vap.md](multi-vap.md) 114 and 203 say the same.
@@ -156,29 +118,29 @@ This list is the state before the monitor interface (section 8) and still holds 
 - Pi 4 / Pi 5: **Possible on the Pi 4, with a frame format of its own.** The variables `monitor` and `rtap` are unsupported and no `cap` word offers it, but command 107 answers 0 on the Pi 4 (M2) and frames arrive after `SET_MONITOR` (runs mon3 and mon4, 8.11, measured).
 - Zero 2 W: **Possible.** The variable `monitor` answers -23 though the build tag names it, but the command `GET_MONITOR` (107) is accepted and answers 0 (M2 **[R]**). M3 answered (section 7.5, measured): `SET_MONITOR` 1 and 3 are accepted and frames of other stations reach the host, as bare 802.11 frames behind a 4-byte BCDC header. M4 answered which channel they come from and how it is set (8.6, 8.10 U7). The escan message is unexplained **[U]**.
 
-Beyond M2, three things needed a chip run: that frames arrive at the host (M3), over which channel and in which format (802.11 frame, firmware receive header, or radiotap), and how the channel is chosen (M4). Linux shows none of them for SDIO. The Zero 2 W and the Pi 4 answered them (sections 7.5, 8.10 and 8.11).
+Beyond M2, three things needed a chip run: that frames arrive at the host (M3), over which channel and in which format (802.11 frame, firmware receive header, or radiotap), and how the channel is chosen (M4). The Zero 2 W and the Pi 4 answered them (sections 7.5, 8.10 and 8.11).
 
 ### (b) Lesser things that may be reachable
 
 - promiscuous reception while associated
-  - What it needs: command `SET_PROMISC` (10) and the `allmulti` variable, as `brcmfmac` and `bwfm` send them (`core.c` 195-206 **[L]**; `bwfm.c` 637-638 **[O]**); `ic_update_promisc` in the module. Linux turns the ARP and ND offloads off in this mode ([fw-offloads.md](fw-offloads.md), line 39). `brcmfmac` treats an error -EBADE as "unsupported by older chips"
+  - What it needs: command `SET_PROMISC` (10) and the `allmulti` variable, as `bwfm` sends them (`bwfm.c` 637-638 **[O]**); `ic_update_promisc` in the module
   - Verdict: The command is a set, so `fw_get` refuses it (sysctl.md). Whether the chips honour it, and what extra frames they pass (unicast to other stations on the same channel, which is all a station could ever see) is **[U]** (M5). A STA vap would show them as 802.3 and nothing more
 - radiotap on the frames of the own association
   - What it needs: `ieee80211_radiotap_attach()` with a header carrying fields the module knows: channel and the RSSI/noise it already reads (`cywfm_link.c`)
   - Verdict: Possible in the module alone. The 802.11 header would be **rebuilt**: the firmware gives 802.3, so addresses, frame control, sequence number and FCS would be made up, and rate and time stamp would be fixed or absent. A `tcpdump -i wlan0 -y IEEE802_11_RADIO` would show synthetic frames. This is not monitor mode and must not be named so. No caller exists, so none is written **[U]** whether it is wanted
 - probe requests and management frames the firmware already reports
-  - What it needs: event 44 (`PROBREQ_MSG`) and 72 (`P2P_PROBEREQ_MSG`) carry a frame; event 75 (`ACTION_FRAME_RX`) carries an action frame body (`fweh.h` 68, 92, 95; [p2p.md](p2p.md), section 1.1) **[L]**
+  - What it needs: event 44 (`PROBREQ_MSG`) and 72 (`P2P_PROBEREQ_MSG`) carry a frame, event 75 (`ACTION_FRAME_RX`) an action frame body ([p2p.md](p2p.md), section 1.1) **[U]** (M6)
   - Verdict: The module's event table has none of the three (`driver/cywfm_event.h` 87-109). Whether the chips send them, and with what payload, depends on the event mask (`event_msgs`, `driver/cywfm_evhandlers.c` 271-287) and the firmware **[U]** (M6). Delivery would be to a counter or the log: net80211 has no path to userland for received management frames ([p2p.md](p2p.md), section 2)
 - raw transmit (injection)
   - What it needs: `ic_raw_xmit` sends the frame
-  - Verdict: Not possible. The firmware sends its own management frames; only `actframe` accepts a frame body, with a channel ([p2p.md](p2p.md), section 1.1) **[L]**. Linux drops injection on its monitor interface too (`core.c` 745-752)
+  - Verdict: Not possible. The firmware sends its own management frames; only `actframe` accepts a frame body, with a channel ([p2p.md](p2p.md), section 1.1) **[U]**
 
 ### (c) Outside the module
 
 Facts only:
 
 - Monitor frames from an SDIO chip need firmware that sets a delivery path and a header format the host can read. Stock firmware of these two chips offers none that was found. A change of firmware is not in scope of this repository and none is proposed.
-- net80211 has everything a driver needs for monitor mode (section 2.3); no kernel change is needed for the host side.
+- net80211 has everything a driver needs for monitor mode (section 2.2); no kernel change is needed for the host side.
 
 ## 4. What could be implemented
 
@@ -210,7 +172,7 @@ All reads, for a board session with the owner's consent, except where marked.
 ### 7.1 What the code does
 
 - tunable `hw.cywfm.mon_probe`: loader tunable, 0 by default, read at load. With 0 nothing in this section happens: no command, no log line, no receive change. Every write of `mon_set` answers `EPERM` without a log line. A monitor vap (`hw.cywfm.monitor`, section 8) sends the same command through the same function and arms the same hook; without `mon_probe` 1 it logs no line per frame
-- control `hw.cywfm.mon_set`: write 0, 1 or 3 (1 for the probe, 3 is what Linux sends). It sends command 108 with that 32-bit little-endian word, then reads command 107 back. Both answers go to the log (`cywfm: mon_set by hand: SET_MONITOR 1: errno E, firmware status S; GET_MONITOR: errno E, 4 bytes, word W`) and to `hw.cywfm.mon_status`. A second line gives the counters so far. Reading `mon_set` gives the last value sent
+- control `hw.cywfm.mon_set`: write 0, 1 or 3. It sends command 108 with that 32-bit little-endian word, then reads command 107 back. Both answers go to the log (`cywfm: mon_set by hand: SET_MONITOR 1: errno E, firmware status S; GET_MONITOR: errno E, 4 bytes, word W`) and to `hw.cywfm.mon_status`. A second line gives the counters so far. Reading `mon_set` gives the last value sent
 - refusals (no command sent, `mon_probe=1` only, one log line): `EINVAL` for a value other than 0, 1, 3; `ENXIO` during unload; `ENETDOWN` while the interface is down (no vap up, so the radio is down); `EBUSY` for 1 or 3 while an access point BSS runs (`ap_running` 1). 0 is never refused for the access point: it is the way back
 - armed: from the first write of 1 or 3 (armed before the command goes out) until the firmware takes a 0 without error. `hw.cywfm.mon_on` shows it. A 0 the firmware refuses leaves the probe armed
 - way back: an armed probe sends 108 0 by itself when the radio goes down (`ic_parent`, before `DOWN`, logged `mon_set interface down: ...`) and at unload (first step of `cywfmStop()`, while the poll thread still runs, logged `mon_set unload: ...`). Set, way back and unload hold one lock, so they never overlap
@@ -245,7 +207,7 @@ Run from the serial console, not over a Wi-Fi ssh session: the probe may cut the
 
 - `SET_MONITOR 1: errno 45` (or another errno) with a firmware status, and `GET_MONITOR` word 0: the firmware refuses 108: M3 closed for this chip, no monitor mode with this firmware. Section 3 (a) becomes "not possible" for it
 - `errno 0`, `GET_MONITOR` word 1 (or 3), all `mon_rx` 0, `rx_other`, `rx_glom`, `ev_frames` moving as in step 3: the firmware takes the command and sends nothing more over SDIO: no frames to build monitor mode on. Closed in practice
-- `errno 0`, `mon_rx.not_ours` or `.not_bcdc` growing: frames arrive. The bytes after the BCDC header (and after `offset` words) tell the format: frame control first (`80 00` beacon, `40 00` probe request, `08 ..` data) is a bare 802.11 frame; `00 00` and a 16-bit length is a radiotap header; anything else is likely the firmware's receive header (Linux: `wlc_d11rxhdr`, `MONITOR_FMT_HW_RX_HDR`). That opens M4 and section 5, step 3
+- `errno 0`, `mon_rx.not_ours` or `.not_bcdc` growing: frames arrive. The bytes after the BCDC header (and after `offset` words) tell the format: frame control first (`80 00` beacon, `40 00` probe request, `08 ..` data) is a bare 802.11 frame; `00 00` and a 16-bit length is a radiotap header; anything else is likely the firmware's receive header. That opens M4 and section 5, step 3
 - `mon_rx.refused` growing, with reason "packet above the limit" or "shorter than the headers": frames arrive and do not fit 802.3: read the hex the same way
 - `rx_other` or `rx_glom` growing faster than in step 3: something arrives on another SDPCM channel; the probe counts but does not log those. A follow-up probe would log them
 - the ping stops, or the association drops: monitor mode on this firmware leaves the station; note it, go back (step 7)
@@ -257,22 +219,7 @@ The Zero 2 W gave the third outcome (frames arrive, 7.5). What was built on it i
 
 Measured, FreeBSD 15.1 GENERIC `mmcbr`, station associated at 2.4 GHz, steps 1 to 5 of 7.3 with a separate load for each mode. `SET_MONITOR` 1 and 3 are accepted (errno 0, firmware status 0) and `GET_MONITOR` reads back the word set. Frames of other stations arrive over the BCDC data channel: the third outcome of 7.3. The logged frames start with `20 00 00 00` (the BCDC header, flags 0x20, offset 0) and then a frame control field: `80 00` is a beacon and `c4 00` a CTS in the lines read. The counted frames were beacons, RTS, CTS, block ack, ACK, data and probe responses. The link stayed associated and no firmware halt was logged. Setting the command back to 0 ends it (errno 0, word 0). This opens step M4 of 7.3 and section 5, step 3.
 
-Not known: what the two bytes after the frame control are (first inferred to be the duration; the monitor interface runs show a signal level, 8.3). Mode 2 was not tried. Not run on the Pi 4 or the Pi 5.
-
-### 7.4 Linux `brcmfmac` re-read for the M3 probe **[L]**
-
-Re-read from `master` at `4f069ab1ec24` (the files fetched raw; line numbers of that commit).
-
-- `BRCMF_C_GET_MONITOR` 107, `BRCMF_C_SET_MONITOR` 108: `fwil.h` 54-55
-- 108 takes one 32-bit word, little endian: `brcmf_fil_cmd_int_set()` puts `cpu_to_le32(data)` into a 4-byte buffer and sends it with the set flag: `fwil.h` 86-96
-- `brcmf_net_mon_open()`: reads 107 first and fails with `-EEXIST` when it is not 0, then sends 108 with **3**; a failed 108 is only logged and returned: `core.c` 702-726
-- `brcmf_net_mon_stop()`: sends 108 with 0: `core.c` 728-743
-- PCIe message ring: the receive-complete entry has a `flags` field; `(flags & 0x07) == 0x02` (`BRCMF_MSGBUF_PKT_FLAGS_FRAME_802_11`, 802.3 is `0x01`) sends the buffer to the monitor interface (`brcmf_netif_mon_rx()`); without a monitor interface it is logged "Received unexpected monitor pkt" and freed: `msgbuf.c` 62-65, 1207-1217
-- the frame's form: with `MONITOR_FMT_RADIOTAP` (`rtap` in `cap`) the firmware's buffer as it is; with `MONITOR_FMT_HW_RX_HDR` a `wlc_d11rxhdr` plus 2 pad bytes (`RXS_PBPRES`) plus the PHY header are cut, an empty radiotap header goes on and 4 bytes at the end are cut; otherwise only the empty radiotap header and the 4-byte cut: `core.c` 434-476
-- BCDC (the SDIO and USB data header): flags bits 4-7 version 2, bit 2 good receive checksum, bit 3 checksum needed, priority bits 0-2, flags2 bits 0-3 interface, data offset in 32-bit words. `brcmf_proto_bcdc_hdrpull()` refuses a version other than 2 ("non-BCDC packet received") and has no monitor or 802.11 mark: `bcdc.c` 47-55, 64-75, 281-331
-- `sdio.c`, `bcdc.c`, `fwsignal.c` contain no reference to monitor mode (`monitor`, `mon_rx`, `mon_if`): the three files, searched whole
-
-What of this can apply to SDIO: the command and its argument do, since they are control commands and go the same way on every bus. The frame mark does not: it is a field of the PCIe message ring entry, and BCDC has no such field. Linux has no path that would take an 802.11 frame from SDIO. So if the chips send monitor frames over SDIO at all, nothing read says how they are marked. That is why the probe classifies by content (version bits, destination address, length) and logs the bytes. Monitor value 1 against 3: Linux sends 3, and no source read says what the bits mean **[U]**.
+Not known: what the values 1 and 3 mean **[U]**; what the two bytes after the frame control are (first inferred to be the duration; the monitor interface runs show a signal level, 8.3). Mode 2 was not tried. Not run on the Pi 4 or the Pi 5.
 
 ## 8. M4: the monitor interface
 
@@ -341,9 +288,9 @@ This section also uses **[W]**: FreeBSD `releng/15.1` `sys/net80211`, fetched fr
 This section and 8.3 describe the BCM43430 family (the Zero 2 W's 43436s). The CYW43455 of the Pi 4 and Pi 5 puts a receive status header in front of each frame: 8.11.
 
 - After `SET_MONITOR` 1 or 3 the Zero 2 W firmware hands frames over the BCDC data channel: the header `20 00 00 00` (version 2, priority 0, interface 0, data offset 0), then frame control (`80 00` beacon, `c4 00` CTS in the lines read): measured (7.5)
-- So no radiotap header comes first (it would start with `00 00` and a length), and no firmware receive header sits in front of frame control. Linux strips such a header only in its `MONITOR_FMT_HW_RX_HDR` form (`wlc_d11rxhdr`, 2 pad bytes, PHY header): measured as above; **[L]** `core.c` 434-476
-- The BCDC header has no field for RSSI, rate or channel: version, checksum bits, priority, interface, data offset: **[L]** `bcdc.c` 47-55, 64-75
-- Linux has no SDIO monitor path to compare with; OpenBSD `bwfm` has no monitor mode: **[L]** 7.4; **[O]** 2.2
+- So no radiotap header comes first (it would start with `00 00` and a length), and no firmware receive header sits in front of frame control: measured (7.5)
+- The BCDC header has no field for RSSI, rate or channel: version, checksum bits, priority, interface, data offset (`driver/cywfm_data.h`, the data path of every board) **[R]**
+- OpenBSD `bwfm` has no monitor mode to compare with: **[O]** 2.1
 - The frame ends with its FCS: ACK and CTS are 14 bytes, `mon.ctl14` 192 against `mon.ctl10` 0; every control frame is 4 bytes longer than the standard: measured, zm1; zm2: `ctl14` 761, `ctl10` 0
 - The last 4 bytes are the FCS of the frame as the sender sent it. Every captured frame verifies once bytes 2-3 hold the right value, which a search over the 65536 values finds, and exactly one value fits each frame: 1087 of 1087 in zm1, 2193 of 2193 in zm2. With the bytes as the firmware gave them, 0 of 1087 verify in zm1. So the firmware changes bytes 2-3 and nothing else (8.3): measured, captures p2.ch11 and p4.ch11 (zm1), p1.c20 and p1.c10v (zm2)
 - No trailer after the FCS: no ACK or CTS of a length other than 14: measured, zm1
@@ -432,7 +379,6 @@ The reason that fits a few frames in 30 s is the third: frames above 1518 bytes 
 
 - `ieee80211_input_mimo_all()` gives every 802.11 frame to every running vap (8.1). A station vap of this driver works on 802.3 frames (`IEEE80211_C_8023ENCAP`), and its `iv_input` would get the 802.11 frames of other stations.
 - The multi-vap rules ([multi-vap.md](multi-vap.md), 2.1) let only an access point join a station, on a second firmware interface. A monitor vap has no firmware interface of its own.
-- Linux allows one monitor interface and refuses to turn a station into one (**[L]** `cfg80211.c` 901-962, 1394-1397).
 - M3 kept the station associated while monitor was on (measured, 7.5), so the firmware may well allow both. Allowing it here needs a receive path that splits frames by vap, which is not written.
 
 The monitor vap takes slot 0, like a lone station. Its `iv_newstate` wrapper calls net80211's handler directly (`cywfm_wlstate.c`): no join, no link timer, no offload. The join event handler (`cywfmAssocEvent()`) ignores events while the vap is a monitor vap, so a stray firmware link event cannot move it out of RUN.
@@ -443,7 +389,7 @@ The monitor vap takes slot 0, like a lone station. Its `iv_newstate` wrapper cal
 
 It runs from net80211's channel task and in `ic_parent` before UP, so `ifconfig wlan0 channel 6 up` sets the channel before UP. Each set is counted in `mon.chan_sets`, a refusal also in `mon.chan_errors` and `mon.chan_errno`.
 
-On the Zero 2 W the firmware takes `chanspec` while up with no BSS and the monitor frames follow it (measured, zm1, 8.10 U7). Linux never sets a monitor channel (2.1).
+On the Zero 2 W the firmware takes `chanspec` while up with no BSS and the monitor frames follow it (measured, zm1, 8.10 U7).
 
 Probe: `ifconfig wlan0 channel 1`, wait 10 s, `channel 11`, wait 10 s; after each read `mon.chan_errno`, `fw_get=chanspec`, `mon.chan_same` and `mon.chan_other`. If the firmware refuses a set while up, the next step would be a DOWN, chanspec, UP cycle in `cywfmMonVapChannel()`; that is not written.
 
@@ -483,7 +429,7 @@ No new lock. `SET_MONITOR` goes through `cywfmMonSx`, M3's sx lock, which alread
 
 ### 8.9 The tunable and the receive path
 
-`hw.cywfm.monitor` is a loader tunable, read at load. 0 keeps the module exactly as before: no capability bit, no radiotap attach, the vap rule refuses the mode with the old message, and the receive hook stays unarmed unless `mon_probe` arms it. 1 or 3 is the word `SET_MONITOR` sends (Linux sends 3; the Zero 2 W took both). Any other value counts as 0 and is named once at attach. With 1 or 3 every vap gets a `DLT_IEEE802_11_RADIO` tap beside its Ethernet one (8.1). A station's radio tap stays silent, since its frames reach net80211 as 802.3.
+`hw.cywfm.monitor` is a loader tunable, read at load. 0 keeps the module exactly as before: no capability bit, no radiotap attach, the vap rule refuses the mode with the old message, and the receive hook stays unarmed unless `mon_probe` arms it. 1 or 3 is the word `SET_MONITOR` sends (the Zero 2 W took both). Any other value counts as 0 and is named once at attach. With 1 or 3 every vap gets a `DLT_IEEE802_11_RADIO` tap beside its Ethernet one (8.1). A station's radio tap stays silent, since its frames reach net80211 as 802.3.
 
 While armed, M3 classifies each data channel payload (7.2) and counts it in `mon_rx`.
 
@@ -560,17 +506,7 @@ Checked on the two mon3 captures p2.ch11 and p2.ch36 (3023 frames, a script in t
 | 58-59 | 20 on 3023 of 3023 | perhaps a width in MHz; not used |
 | 64 | frame control | the 802.11 frame starts here on 3023 of 3023, and its FCS is right on 3023 of 3023 |
 
-The order and widths match the Broadcom DHD per-packet monitor status `wl_rxsts_t` (`include/monitor.h` of the bcmdhd driver) when it is packed. That file turned up in a web search and could not be fetched (HTTP 404), so it was not read: the names are a guess, and only the measured offsets are used.
-
-#### Linux (read in source, **[L]** master)
-
-In `drivers/net/wireless/broadcom/brcm80211/brcmfmac`, `brcmf_netif_mon_rx()` (`core.c` 434-480) knows three cases:
-
-- With the firmware capability `rtap` (`feature.c` 42-43) the frame comes with a radiotap header and is passed as it is.
-- With `MONITOR_FMT_HW_RX_HDR` the frame comes after `struct wlc_d11rxhdr`, 48 bytes (`core.c` 41-66), then 2 pad bytes when bit 2 (`RXS_PBPRES`) of `RxStatus1` is set, then 6 PHY bytes (`core.c` 37-39, 446-451). That case is chosen only by the firmware ID of two PCIe chips (`feature.c` 98-107), never by a capability word.
-- Otherwise the last 4 bytes are cut and nothing is read.
-
-The 43455's header matches none of the three: the frame starts at byte 64, not at 54 or 56, and bit 2 of bytes 16-17 is 0 on all 3023 frames. The Zero 2 W's bare frame is the third case, apart from the signal over bytes 2-3 that Linux does not read. No `brcmf_netif_mon_rx()` call was found in `sdio.c` or `bcdc.c`.
+The field names are a guess; only the measured offsets are used.
 
 #### How the format is chosen
 
@@ -609,7 +545,7 @@ Pi 4, FreeBSD 15.1 GENERIC `mmcbr`, mode 1, no station during the monitor phases
 
 ### 8.12 After mon3 and mon4: radiotap channel, width, radar channels
 
-Written from the mon3 logs and from sources. **[W]** is the 15.1 fetch of section 8; **[F]** is the FreeBSD source tree read on the board (not rechecked against 15.1), used for `sbin/ifconfig` and `ieee80211_scan_sw.c`, which the fetch lacks; `ieee80211_radiotap.c`, `ieee80211_ioctl.c` and `ieee80211_node.c` are byte for byte the same in both trees. **[L]** is Linux `brcmfmac` master. The code below is host-tested and compiled for `mmcbr` and `sdiob` on the Pi 4. Items 1 and 2 ran on the Pi 4 with `0.22.3-t79`.
+Written from the mon3 logs and from sources. **[W]** is the 15.1 fetch of section 8; **[F]** is the FreeBSD source tree read on the board (not rechecked against 15.1), used for `sbin/ifconfig` and `ieee80211_scan_sw.c`, which the fetch lacks; `ieee80211_radiotap.c`, `ieee80211_ioctl.c` and `ieee80211_node.c` are byte for byte the same in both trees.The code below is host-tested and compiled for `mmcbr` and `sdiob` on the Pi 4. Items 1 and 2 ran on the Pi 4 with `0.22.3-t79`.
 
 #### Item 1: two writers of the radiotap channel
 
@@ -632,6 +568,6 @@ Written from the mon3 logs and from sources. **[W]** is the 15.1 fetch of sectio
 - Measured: mon3: each set returned 0, `chanspec` read back `0xd034`, `0xd064`, `0xd078` (20 MHz), 0 frames in 15 s on each; channel 36 gave 1706 in the same run. No scan of those channels was taken in that session. Scan rows kept from earlier access point runs list networks on channels 1, 6, 11 and 36 only; they were taken to find the test access point, not as a survey. `149` was refused by ifconfig (not in the channel table of that load)
 - Read in source, net80211: `setcurchan()` refuses only a channel with `IEEE80211_CHAN_RADAR` (radar seen) with `EBUSY` (**[W]** `ieee80211_ioctl.c` 2005-2007); the driver never sets that flag or `IEEE80211_CHAN_DFS` (`driver/cywfm_apdfs.c` head comment), so the sets went through, as measured
 - Read in source, driver: The monitor path tunes as the other paths do: one `chanspec` set. The access point path reads `per_chan_info` and sets `mpc` 0 before a BSS start (`cywfm_apdfsprep.c`, `cywfm_wlapcfg.c` 153), and then the firmware runs the CAC for a transmitter; the station joins after a firmware scan. Nothing in either is a receive step the monitor path lacks: the radio received on 36 with `mpc` at its default, so it was on. No change
-- Read in source, Linux: **[L]** `brcmfmac` sets no channel for a monitor interface at all: `brcmf_netif_mon_rx()` only receives (`core.c` 434-480), monitor start and stop send `SET_MONITOR` 3 and 0 (`core.c` 706-741), and `cfg80211.c` has no `set_monitor_channel`. Its only plain `chanspec` set, for the survey, does not skip radar channels (`brcmf_set_channel()`, `cfg80211.c` 8338-8360, called at 8401, followed by `mpc` 0 at 8405). It marks a channel with `WL_CHAN_RADAR` in `per_chan_info` as `RADAR` and `NO_IR`, and `WL_CHAN_PASSIVE` as `NO_IR` (7323-7335): no transmission, nothing about reception. DFS is offloaded to the firmware when it has `dot11h` (7987-7990). Bits: `VALID_HW` 0x1, `VALID_SW` 0x2, `BAND_5G` 0x4, `RADAR` 0x8, `INACTIVE` 0x10, `PASSIVE` 0x20 (`include/brcmu_wifi.h` 64-70); channel 36 read 0x7 in run ap5
+- `per_chan_info` of channel 36 read 0x7 in run ap5. The meaning of its bits (0x1 valid in hardware, 0x2 valid in the country, 0x4 5 GHz, 0x8 radar, 0x10 inactive, 0x20 passive) is **[U]** (board probe below)
 - Decision: Nothing in the sources says the firmware stops receiving on a radar channel; a passive channel is one it may not transmit on, and a passive scan listens there. An empty channel fits every fact measured. No driver change and no refusal: the firmware decides (project rule)
 - Board probe: Pi 4, station first: `ifconfig wlan0 scan` twice and `ifconfig wlan0 list scan`: any network on 52 to 140 names a channel to monitor. Then monitor (`monitor=1`, with `mon_probe=1` for the M3 lines) on that channel and on 100: `sysctl hw.cywfm.fw_get=per_chan_info+64d00000` (100; `34d00000` for 52, `78d00000` for 120; the answer is in `dmesg`, look for 0x8 radar, 0x10 inactive, 0x20 passive), `sysctl hw.cywfm.fw_get=242` (`GET_RADAR`), `fw_get=245` (`GET_SPECT_MANAGMENT`), then a 60 s capture and `mon_rx.not_ours`, `mon.delivered`. Frames on a channel where the scan saw a network: the firmware listens there. 0 frames there while the same network is in the scan list: the firmware is deaf in monitor on radar channels, and the next question is whether `spect` or a CAC changes it. 0 frames and no network in the scan: the channel is empty, nothing is learned
