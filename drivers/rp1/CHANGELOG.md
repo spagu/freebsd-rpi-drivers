@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- `rp1` builds against FreeBSD main: from `__FreeBSD_version` 1600005 the `bus_alloc_resource` method takes the rid by value, on 15.x by pointer. `rp1AllocResource()` takes the form of the tree it is built against. All seven modules build without a warning against 15.1, 15.2 and main (ee5d770b897d).
+
 ## [1.0.0] - 2026-12-14
 
 The driver moved to the shared version of the repository (`VERSION` at the top, `1.0.0`, from `0.2.0`). Every module carries it as `rpi-drivers-version=1.0.0`. `RP1_BUS_VERSION` (3) and `RP1PWM_VERSION` (1) are interface numbers of the kernel module dependencies, not the driver version, and stay as they are.

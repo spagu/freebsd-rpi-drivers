@@ -108,9 +108,21 @@ struct resource_list *rp1GetResourceList(device_t dev, device_t child);
 int	rp1ReadIvar(device_t dev, device_t child, int which,
 	    uintptr_t *result);
 
+/*
+ * The bus_alloc_resource method takes the rid by value from
+ * __FreeBSD_version 1600005 on (main, D53402); 15.x passes a pointer.
+ */
+#if __FreeBSD_version >= 1600005
+typedef int rp1Rid;
+#define	RP1_RID_VALUE(rid)	(rid)
+#else
+typedef int *rp1Rid;
+#define	RP1_RID_VALUE(rid)	(*(rid))
+#endif
+
 /* Resource methods (rp1_res.c): interrupts from irqRman, the rest up. */
 struct resource *rp1AllocResource(device_t dev, device_t child, int type,
-	    int *rid, rman_res_t start, rman_res_t end, rman_res_t count,
+	    rp1Rid rid, rman_res_t start, rman_res_t end, rman_res_t count,
 	    u_int flags);
 int	rp1ReleaseResource(device_t dev, device_t child, struct resource *r);
 int	rp1ActivateResource(device_t dev, device_t child, struct resource *r);

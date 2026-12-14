@@ -28,7 +28,7 @@ All function modules depend on `rp1` (contract `RP1_BUS_VERSION` 3, one version 
 
 ## Build, install, load
 
-On FreeBSD 15.1 arm64 with `/usr/src/sys`:
+On FreeBSD 15.1 arm64 with `/usr/src/sys` (the sources also build against 15.2 and FreeBSD main; there they are not tested on a board):
 
 ```
 make modules

@@ -35,7 +35,7 @@ rp1ResIsVector(struct rp1Softc *sc, struct resource *r)
 }
 
 struct resource *
-rp1AllocResource(device_t dev, device_t child, int type, int *rid,
+rp1AllocResource(device_t dev, device_t child, int type, rp1Rid rid,
     rman_res_t start, rman_res_t end, rman_res_t count, u_int flags)
 {
 	struct rp1Softc *sc = device_get_softc(dev);
@@ -51,14 +51,14 @@ rp1AllocResource(device_t dev, device_t child, int type, int *rid,
 	if (device_get_parent(child) != dev || !sc->irqRmanReady ||
 	    (rl = rp1GetResourceList(dev, child)) == NULL)
 		return (NULL);
-	rle = resource_list_find(rl, type, *rid);
+	rle = resource_list_find(rl, type, RP1_RID_VALUE(rid));
 	if (rle == NULL || rle->res != NULL)
 		return (NULL);
 	r = rman_reserve_resource(&sc->irqRman, rle->start, rle->end, 1,
 	    flags & ~RF_ACTIVE, child);
 	if (r == NULL)
 		return (NULL);
-	rman_set_rid(r, *rid);
+	rman_set_rid(r, RP1_RID_VALUE(rid));
 	rman_set_type(r, type);
 	if ((flags & RF_ACTIVE) != 0 && bus_activate_resource(child, r) != 0) {
 		rman_release_resource(r);
