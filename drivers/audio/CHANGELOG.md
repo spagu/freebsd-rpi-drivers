@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- `tools/prepare-src.sh` refuses a FreeBSD 16 (main) tree with a message: main has its own 64-bit VCHIQ, which the patches do not apply to (`docs/upstream.md`).
+
+### Fixed
+- A failed `tools/prepare-src.sh` now stops the build. Before, `make` went on and compiled whatever an earlier run had left in `driver/src`.
+
 ## [1.0.0] - 2026-12-14
 
 The driver moved to the shared version of the repository (`VERSION` at the top, `1.0.0`, from `0.3.0`). Every module carries it as `rpi-drivers-version=1.0.0`.

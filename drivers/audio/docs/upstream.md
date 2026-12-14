@@ -36,11 +36,11 @@ None of the three 2026 fixes is in `releng/15.1`, so the modules built here carr
 
 ## What this means for the patches here
 
-The patches are against 15.1 and are needed there. FreeBSD main has its own 64-bit port that overlaps 0001, 0002 and 0004 (it is on main only; stable/15 and releng/15.2 do not have it), and the double release fixed in 0003 is fixed on main and in 15.2 by commenting the call out. Sending patches upstream is not a goal of this project; the next section is the record of what the patches still do that main and 15.2 do not.
+The patches are against 15.1 and are needed there. FreeBSD main has its own 64-bit port that overlaps 0001, 0002 and 0004 (it is on main only; stable/15 and releng/15.2 do not have it), and the double release fixed in 0003 is fixed on main and in 15.2 by commenting the call out. On a `main` tree `make` stops with a message from `tools/prepare-src.sh`; a series for main is not written. Sending patches upstream is not a goal of this project; the next section is the record of what the patches still do that main and 15.2 do not.
 
 ## Patches against main and releng/15.2
 
-How it was checked **[R]**: `sys/contrib/vchiq` and `sys/arm/broadcom/bcm2835` extracted with `git archive` from `releng/15.1`, `releng/15.2` and `main` of the official FreeBSD source repository (tips `3eb35a58c77`, `1f744007650`, `354fe37781c` at the time), then `patch -p1 --dry-run` per patch, and again with the four patches applied in order (a rejected hunk is skipped, so the later patches see what a rebase would start from). `git apply --3way` was not used: the patch files carry no blob ids to merge from, so there is no base for it. Hunks that were compared by reading are marked **[R]** with the file of main; nothing here was built or run on main or 15.2 **[U]** (check: apply the series to `releng/15.2`, build `driver/` with `SYSDIR` there, load on a board).
+How it was checked **[R]**: `sys/contrib/vchiq` and `sys/arm/broadcom/bcm2835` extracted with `git archive` from `releng/15.1`, `releng/15.2` and `main` of the official FreeBSD source repository (tips `3eb35a58c77`, `1f744007650`, `354fe37781c` at the time), then `patch -p1 --dry-run` per patch, and again with the four patches applied in order (a rejected hunk is skipped, so the later patches see what a rebase would start from). `git apply --3way` was not used: the patch files carry no blob ids to merge from, so there is no base for it. Hunks that were compared by reading are marked **[R]** with the file of main; with `patches/compat/` the series builds for arm64 against `releng/15.2` without a warning, and it is not built on main.
 
 | Tree | 0001 | 0002 | 0003 | 0004 (in order after 0001-0003) |
 | --- | --- | --- | --- | --- |

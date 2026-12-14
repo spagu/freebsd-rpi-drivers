@@ -9,10 +9,10 @@
 # OUTDIR receives sys/contrib/vchiq and the audio driver files of
 # sys/arm/broadcom/bcm2835.
 #
-# The patches are written against FreeBSD 15.1.  PATCHDIR/compat/*.patch
-# bring a newer tree back to that form where it differs: each is applied
-# first, and only to a tree it applies to; a tree without the change is
-# left as it is.
+# The patches are written against FreeBSD 15.1, and a FreeBSD 16 (main)
+# tree is refused.  PATCHDIR/compat/*.patch bring a newer 15 tree back to
+# that form where it differs: each is applied first, and only to a tree
+# it applies to; a tree without the change is left as it is.
 
 set -eu
 
@@ -34,6 +34,15 @@ for f in $files; do
 		exit 66
 	fi
 done
+
+# FreeBSD 16 (main) carries its own 64-bit vchiq (aa6b871ea77e), which
+# the patches here do not apply to; they are for FreeBSD 15.
+version=$(sed -n 's/^#define[[:space:]]*__FreeBSD_version[[:space:]]*\([0-9]*\).*/\1/p' \
+	"$sysdir/sys/param.h" 2>/dev/null || true)
+if [ -n "$version" ] && [ "$version" -ge 1600000 ]; then
+	echo "prepare-src: $sysdir is FreeBSD $version; the vchiq patches are for FreeBSD 15 only (see docs/upstream.md)" >&2
+	exit 69
+fi
 
 # The stamp covers the tree path, the content of the copied files, this
 # script and every patch.

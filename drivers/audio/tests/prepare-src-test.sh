@@ -198,12 +198,31 @@ case_compat_change_recopies() {
 	[ ! -e "$outdir/sys/marker" ]
 }
 
+# FreeBSD 16 (main) has its own 64-bit vchiq; the series is for 15.x.
+case_main_tree_refused() {
+	setup
+	write_patch one ""
+	mkdir -p "$sysdir/sys"
+	echo "#define __FreeBSD_version 1600033" > "$sysdir/sys/param.h"
+	run; r=$?
+	[ $r -eq 69 ] && [ ! -e "$outdir" ] && grep -q "FreeBSD 15" "$work/log"
+}
+
+case_15_tree_accepted() {
+	setup
+	write_patch one ""
+	mkdir -p "$sysdir/sys"
+	echo "#define __FreeBSD_version 1502000" > "$sysdir/sys/param.h"
+	run && grep -q LINE2 "$outdir/sys/$audio"
+}
+
 for c in case_wrong_arg_count case_missing_file case_missing_vchiq_dir \
 	case_no_patches_plain_copy case_patch_applies case_patch_fails \
 	case_second_run_no_recopy case_patch_change_recopies \
 	case_patch_added_recopies case_patch_removed_recopies \
 	case_sysdir_content_change_recopies case_compat_newer_tree \
-	case_compat_skipped_on_base_tree case_compat_change_recopies; do
+	case_compat_skipped_on_base_tree case_compat_change_recopies \
+	case_main_tree_refused case_15_tree_accepted; do
 	run_case "$c"
 done
 
