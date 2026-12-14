@@ -12,7 +12,8 @@
  * the host tests (tests/).
  *
  * A board is found by the first "compatible" string of the device tree
- * root.  A board that is not listed gets the last entry: the hardware
+ * root.  The boards and their names are common/rpi_board.[ch]; this table
+ * has only what the module does on each (keyed by enum rpiBoard).  A board that is not listed gets the last entry: the hardware
  * fields of the Raspberry Pi 4 profile, which is what the module did
  * before it knew boards, and no tuning default.
  *
@@ -67,6 +68,8 @@
 #include <stdint.h>
 #endif
 
+#include "rpi_board.h"
+
 /* Value of a tunable that leaves the choice to the board profile. */
 #define	CYWFM_TUNE_BOARD	(-1)
 
@@ -79,8 +82,7 @@ struct cywfmBoardFw {
 };
 
 struct cywfmBoard {
-	const char	*compatible;	/* device tree name, NULL: any other */
-	const char	*name;
+	enum rpiBoard	id;		/* RPI_BOARD_UNKNOWN: any other */
 	bool		freeCardPins;	/* GPIO 48-53 to inputs at load */
 	bool		pullUpStart;	/* power up on pulled-up inputs */
 	bool		sharedIrq;	/* interrupt shared with the SD card */
@@ -89,7 +91,6 @@ struct cywfmBoard {
 	const struct cywfmBoardFw *fw;	/* overrides of the chip table */
 	size_t		numFw;
 	/* Boards started without a device tree (UEFI with ACPI). */
-	const char	*product;	/* SMBIOS system product, or NULL */
 	const char	*hostDriver;	/* controller driver, NULL: sdhci_bcm
 					   at the device tree node */
 	uint64_t	hostMemStart;	/* its register address */
@@ -109,6 +110,7 @@ struct cywfmBoard {
 };
 
 const struct cywfmBoard *cywfmBoardFind(const char *compatible);
+const char *cywfmBoardName(const struct cywfmBoard *board);
 const char *cywfmBoardByProduct(const char *product);
 bool	cywfmBoardTune(int tunable, bool boardOn);
 const struct cywfmBoardFw *cywfmBoardFwFind(const struct cywfmBoard *board,

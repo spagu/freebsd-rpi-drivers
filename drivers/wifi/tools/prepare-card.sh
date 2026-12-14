@@ -105,7 +105,7 @@ fi
 
 if [ -z "$FWDIR" ]; then
 	FWDIR=$REPO/firmware
-	"$TOOLS/fetch-firmware.sh" -c "$chip" -d "$FWDIR"
+	sh "$REPO/../../common/fetch-firmware.sh" wifi -c "$chip" -d "$FWDIR"
 fi
 
 stage=$FAT/cywfm

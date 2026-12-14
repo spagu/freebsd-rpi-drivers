@@ -115,7 +115,7 @@ cywfmGioGuardsHold(struct cywfmSoftc *sc, bool managePins,
 	memset(&f, 0, sizeof(f));
 	f.managePins = managePins;
 	f.boardHasGio = board->gioBase != 0;
-	f.boardProduct = board->product;
+	f.boardProduct = rpiBoardProduct(board->id);
 	f.boardOverride = override != NULL && override[0] != '\0';
 	f.product = bios.product;
 	f.biosVendor = bios.biosVendor;

@@ -73,6 +73,50 @@ testByFdt(void)
 }
 
 static void
+testCompatible(void)
+{
+	static const struct {
+		enum rpiBoard	board;
+		const char	*compatible;
+		const char	*product;
+	} cases[] = {
+		{ RPI_BOARD_PI5, "raspberrypi,5-model-b",
+		    "Raspberry Pi 5 Model B" },
+		{ RPI_BOARD_PI4, "raspberrypi,4-model-b", NULL },
+		{ RPI_BOARD_ZERO2W, "raspberrypi,model-zero-2-w", NULL },
+		{ RPI_BOARD_PI3, "raspberrypi,3-model-b", NULL },
+		{ RPI_BOARD_PI2, "raspberrypi,2-model-b", NULL },
+		{ RPI_BOARD_CM5, "raspberrypi,5-compute-module", NULL },
+		{ RPI_BOARD_PI500, "raspberrypi,500", NULL },
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		CHECK(strcmp(rpiBoardCompatible(cases[i].board),
+		    cases[i].compatible) == 0);
+		CHECK(rpiBoardByCompatible(cases[i].compatible) ==
+		    cases[i].board);
+		if (cases[i].product == NULL)
+			CHECK(rpiBoardProduct(cases[i].board) == NULL);
+		else
+			CHECK(strcmp(rpiBoardProduct(cases[i].board),
+			    cases[i].product) == 0);
+	}
+	CHECK(rpiBoardCompatible(RPI_BOARD_UNKNOWN) == NULL);
+	CHECK(rpiBoardProduct(RPI_BOARD_UNKNOWN) == NULL);
+	CHECK(rpiBoardByCompatible("raspberrypi,400") == RPI_BOARD_UNKNOWN);
+	CHECK(rpiBoardByCompatible("raspberrypi,4-model-b-x") ==
+	    RPI_BOARD_UNKNOWN);
+	CHECK(rpiBoardByCompatible("") == RPI_BOARD_UNKNOWN);
+	CHECK(rpiBoardByCompatible(NULL) == RPI_BOARD_UNKNOWN);
+	/* The device tree search skips the boards that boot without one. */
+	CHECK(rpiBoardByFdt(matchName, (void *)(uintptr_t)
+	    "raspberrypi,5-compute-module") == RPI_BOARD_UNKNOWN);
+	CHECK(rpiBoardByFdt(matchName, (void *)(uintptr_t)
+	    "raspberrypi,500") == RPI_BOARD_UNKNOWN);
+}
+
+static void
 testName(void)
 {
 
@@ -126,6 +170,7 @@ main(void)
 
 	testByProduct();
 	testByFdt();
+	testCompatible();
 	testName();
 	testRevision();
 	testFirmware();

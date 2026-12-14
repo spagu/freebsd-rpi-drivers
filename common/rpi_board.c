@@ -29,18 +29,23 @@ static const struct {
 	enum rpiBoard	board;
 	const char	*name;
 	const char	*product;	/* SMBIOS, or NULL */
-	const char	*compatible;	/* root of the device tree, or NULL */
+	const char	*compatible;	/* device tree name */
+	bool		byFdt;		/* rpiBoardByFdt() may return it */
 } rpiBoards[] = {
 	{ RPI_BOARD_PI5, "Raspberry Pi 5 Model B",
-	    "Raspberry Pi 5 Model B", NULL },
+	    "Raspberry Pi 5 Model B", "raspberrypi,5-model-b", false },
 	{ RPI_BOARD_PI4, "Raspberry Pi 4 Model B",
-	    NULL, "raspberrypi,4-model-b" },
+	    NULL, "raspberrypi,4-model-b", true },
 	{ RPI_BOARD_ZERO2W, "Raspberry Pi Zero 2 W",
-	    NULL, "raspberrypi,model-zero-2-w" },
+	    NULL, "raspberrypi,model-zero-2-w", true },
 	{ RPI_BOARD_PI3, "Raspberry Pi 3 Model B",
-	    NULL, "raspberrypi,3-model-b" },
+	    NULL, "raspberrypi,3-model-b", true },
 	{ RPI_BOARD_PI2, "Raspberry Pi 2 Model B",
-	    NULL, "raspberrypi,2-model-b" },
+	    NULL, "raspberrypi,2-model-b", true },
+	{ RPI_BOARD_CM5, "Raspberry Pi Compute Module 5",
+	    NULL, "raspberrypi,5-compute-module", false },
+	{ RPI_BOARD_PI500, "Raspberry Pi 500",
+	    NULL, "raspberrypi,500", false },
 };
 
 static const struct {
@@ -70,6 +75,39 @@ rpiBoardName(enum rpiBoard board)
 	return ("unknown board");
 }
 
+const char *
+rpiBoardCompatible(enum rpiBoard board)
+{
+	size_t i;
+
+	for (i = 0; i < nitems(rpiBoards); i++)
+		if (rpiBoards[i].board == board)
+			return (rpiBoards[i].compatible);
+	return (NULL);
+}
+
+enum rpiBoard
+rpiBoardByCompatible(const char *compatible)
+{
+	size_t i;
+
+	for (i = 0; i < nitems(rpiBoards); i++)
+		if (rpiStrEq(compatible, rpiBoards[i].compatible))
+			return (rpiBoards[i].board);
+	return (RPI_BOARD_UNKNOWN);
+}
+
+const char *
+rpiBoardProduct(enum rpiBoard board)
+{
+	size_t i;
+
+	for (i = 0; i < nitems(rpiBoards); i++)
+		if (rpiBoards[i].board == board)
+			return (rpiBoards[i].product);
+	return (NULL);
+}
+
 enum rpiBoard
 rpiBoardByProduct(const char *product)
 {
@@ -87,7 +125,7 @@ rpiBoardByFdt(bool (*isCompatible)(const char *, void *), void *arg)
 	size_t i;
 
 	for (i = 0; i < nitems(rpiBoards); i++)
-		if (rpiBoards[i].compatible != NULL &&
+		if (rpiBoards[i].byFdt &&
 		    isCompatible(rpiBoards[i].compatible, arg))
 			return (rpiBoards[i].board);
 	return (RPI_BOARD_UNKNOWN);

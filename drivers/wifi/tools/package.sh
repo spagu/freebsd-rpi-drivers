@@ -65,7 +65,7 @@ mkdir -p "$top/licences" "$OUT"
 
 fw=$work/fw
 for chip in $CHIPS; do
-	"$TOOLS/fetch-firmware.sh" -c "$chip" -d "$fw" >/dev/null
+	sh "$REPO/../../common/fetch-firmware.sh" wifi -c "$chip" -d "$fw" >/dev/null
 done
 "$TOOLS/stage-card.sh" -k "$KO" -f "$fw" -c "$CHIPS" "$top/cywfm"
 cp "$REPO/man/cywfm.4" "$REPO/LICENSE" "$top/"

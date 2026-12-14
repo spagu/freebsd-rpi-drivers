@@ -121,7 +121,7 @@ cywfmBoardDetect(struct cywfmSoftc *sc)
 	}
 	sc->boardInfo = cywfmBoardFind(sc->board);
 	printf("cywfm: board %s, handled as %s\n", sc->board[0] != '\0' ?
-	    sc->board : "unknown", sc->boardInfo->name);
+	    sc->board : "unknown", cywfmBoardName(sc->boardInfo));
 }
 
 /*

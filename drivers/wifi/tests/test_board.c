@@ -30,7 +30,7 @@ testFind(void)
 	size_t i;
 
 	zero = cywfmBoardFind("raspberrypi,model-zero-2-w");
-	CHECK(strcmp(zero->name, "Raspberry Pi Zero 2 W") == 0);
+	CHECK(strcmp(cywfmBoardName(zero), "Raspberry Pi Zero 2 W") == 0);
 	/* The SD card's pins stay alone; WL_ON is SoC GPIO 41. */
 	CHECK(!zero->freeCardPins && zero->pullUpStart &&
 	    zero->wlOnSocPin == 41);
@@ -43,16 +43,16 @@ testFind(void)
 	 * controller's own and the chip table names the files.
 	 */
 	pi3 = cywfmBoardFind("raspberrypi,3-model-b");
-	CHECK(strcmp(pi3->name, "Raspberry Pi 3 Model B") == 0);
+	CHECK(strcmp(cywfmBoardName(pi3), "Raspberry Pi 3 Model B") == 0);
 	CHECK(pi3 != zero && !pi3->freeCardPins && !pi3->pullUpStart &&
 	    pi3->wlOnSocPin < 0 && !pi3->sharedIrq);
 	CHECK(pi3->numFw == 0 && pi3->fw == NULL && !pi3->sdiobOnly &&
-	    pi3->hostDriver == NULL && !pi3->fwPins && pi3->product == NULL);
+	    pi3->hostDriver == NULL && !pi3->fwPins && rpiBoardProduct(pi3->id) == NULL);
 	CHECK(cywfmBoardFwFind(pi3, 0xa9a6, 1) == NULL);
 	CHECK(!pi3->cardIntrOn && !pi3->f2BlockOn && !pi3->busHsOn);
 
 	pi4 = cywfmBoardFind("raspberrypi,4-model-b");
-	CHECK(strcmp(pi4->name, "Raspberry Pi 4 Model B") == 0);
+	CHECK(strcmp(cywfmBoardName(pi4), "Raspberry Pi 4 Model B") == 0);
 	CHECK(pi4->freeCardPins && !pi4->pullUpStart && pi4->wlOnSocPin < 0);
 	CHECK(pi4->numFw == 0);
 	/* BCM2711: one line for both controllers, the filter is needed. */
@@ -62,7 +62,7 @@ testFind(void)
 
 	/* Boards with a device tree: the Arasan controller at its node. */
 	CHECK(pi4->hostDriver == NULL && zero->hostDriver == NULL);
-	CHECK(!pi4->fwPins && !zero->fwPins && pi4->product == NULL);
+	CHECK(!pi4->fwPins && !zero->fwPins && rpiBoardProduct(pi4->id) == NULL);
 
 	/*
 	 * The Pi 5 family: no pin of the BCM2711 kind to take and no
@@ -81,12 +81,19 @@ testFind(void)
 	 * route on the classic stack.  The other two were never read.
 	 */
 	pi5 = cywfmBoardFind("raspberrypi,5-model-b");
-	CHECK(strcmp(pi5->name, "Raspberry Pi 5 Model B") == 0);
+	CHECK(strcmp(cywfmBoardName(pi5), "Raspberry Pi 5 Model B") == 0);
 	CHECK(!pi5->sdiobOnly && pi5->fwPins);
 	CHECK(strcmp(pi5->hostDriver, "sdhci_acpi") == 0 &&
 	    pi5->hostMemStart == 0x1001100000ull);
 	CHECK(cywfmBoardFind("raspberrypi,5-compute-module")->sdiobOnly);
 	CHECK(cywfmBoardFind("raspberrypi,500")->sdiobOnly);
+	/* The log names of the other two, and the SMBIOS product name. */
+	CHECK(strcmp(cywfmBoardName(cywfmBoardFind(
+	    "raspberrypi,5-compute-module")),
+	    "Raspberry Pi Compute Module 5") == 0);
+	CHECK(strcmp(cywfmBoardName(cywfmBoardFind("raspberrypi,500")),
+	    "Raspberry Pi 500") == 0);
+	CHECK(strcmp(rpiBoardProduct(pi5->id), "Raspberry Pi 5 Model B") == 0);
 	/* WL_ON on GIO bank 0, pin 28; only the Pi 5 Model B. */
 	CHECK(pi5->gioBase == 0x107d508500ull && pi5->gioWlOnPin == 28);
 	CHECK(cywfmBoardFind("raspberrypi,5-compute-module")->gioBase == 0);
@@ -105,6 +112,8 @@ testFind(void)
 	other = cywfmBoardFind(NULL);
 	CHECK(other != pi4 && other != zero);
 	CHECK(cywfmBoardFind("raspberrypi,400") == other);
+	/* The Pi 2 has a name in the board list, but no profile here. */
+	CHECK(cywfmBoardFind("raspberrypi,2-model-b") == other);
 	CHECK(cywfmBoardFind("") == other);
 	/* Only the whole name counts. */
 	CHECK(cywfmBoardFind("raspberrypi,model-zero-2-w-x") == other);
@@ -113,9 +122,9 @@ testFind(void)
 	CHECK(cywfmBoardFind("raspberrypi,4-model") == other);
 	CHECK(cywfmBoardFind("raspberrypi,3-model-b-plus") == other);
 	CHECK(pi3 != other && pi3 != pi4);
-	CHECK(strcmp(other->name, "unlisted board, Raspberry Pi 4 pins") == 0);
+	CHECK(strcmp(cywfmBoardName(other), "unlisted board, Raspberry Pi 4 pins") == 0);
 	/* The fallback has the hardware of the Pi 4 entry, no tuning. */
-	CHECK(other->compatible == NULL);
+	CHECK(other->id == RPI_BOARD_UNKNOWN);
 	CHECK(other->freeCardPins == pi4->freeCardPins &&
 	    other->pullUpStart == pi4->pullUpStart &&
 	    other->sharedIrq == pi4->sharedIrq &&
@@ -124,7 +133,7 @@ testFind(void)
 	    other->numFw == pi4->numFw && other->fw == pi4->fw &&
 	    other->hostDriver == pi4->hostDriver &&
 	    other->hostMemStart == pi4->hostMemStart &&
-	    other->fwPins == pi4->fwPins && other->product == pi4->product &&
+	    other->fwPins == pi4->fwPins && rpiBoardProduct(other->id) == NULL &&
 	    other->gioBase == pi4->gioBase &&
 	    other->gioWlOnPin == pi4->gioWlOnPin);
 	CHECK(!other->cardIntrOn && !other->f2BlockOn && !other->busHsOn);

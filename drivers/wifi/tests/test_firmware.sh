@@ -46,9 +46,11 @@ for c in fetch curl; do
 done
 for chip in 43455 43456 43436s 43430; do
 	ok "copies of $chip without the network" env PATH="$WORK/bin:$PATH" \
-	    sh "$REPO/tools/fetch-firmware.sh" -c "$chip" -d "$WORK/out"
+	    sh "$REPO/../../common/fetch-firmware.sh" wifi -c "$chip" -d "$WORK/out"
 	ok "$chip: code file made" sh -c "ls '$WORK/out'/brcmfmac$chip-sdio.*.bin"
 done
+ok "the old path tools/fetch-firmware.sh still works" env PATH="$WORK/bin:$PATH" \
+    sh "$REPO/tools/fetch-firmware.sh" -d "$WORK/wrapped"
 ok "no part file left" sh -c "! ls -A '$WORK/out' | grep -q '\.part\$'"
 
 echo

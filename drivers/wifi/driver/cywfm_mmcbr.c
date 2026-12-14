@@ -98,7 +98,7 @@ cywfmMmcbrUp(struct cywfmSoftc *sc)
 		printf("cywfm: %s: this build is for the classic MMC stack; "
 		    "the board needs a kernel with options MMCCAM and a "
 		    "module built with CYWFM_BUS=sdiob (docs/pi5.md)\n",
-		    sc->boardInfo->name);
+		    cywfmBoardName(sc->boardInfo));
 		return (false);
 	}
 	if (cywfmFindHost(sc) != 0)

@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **`tools/fetch-firmware.sh` runs `common/fetch-firmware.sh`** (one script for wifi and bluetooth). Options and output are unchanged; `tools/firmware.list` stays here.
+
 ### Added
 - **`rpibt_kenv` and `rpibt_modules` in `rc.d/rpibt`.** Start sets the `name=value` pairs with `kenv(1)` and loads the modules in order before anything is powered, so the Pi 5 needs no `loader.conf` lines (`rpibt_kenv="hw.rpigio.write=1 hw.rpi5bt.pins=2 hw.rpi5bt.uart=2"`, `rpibt_modules="rpigio rpi5bt"`). A failing `kenv` or module fails the start; stop unloads nothing. A module whose file is already loaded is skipped (checked with `kldstat -n`), so a second start works. On the Pi 5 the stack starts at boot this way, 3 of 3 boots, the script adds about 7 s before the network ([docs/pi5.md](docs/pi5.md) section 4, `rpibt(8)`).
 - **`hw.rpi5bt.pull` and `hw.rpi5bt.pull_state`.** With `hw.rpi5bt.pins=2`, `1` sets the pull of pins 25 and 27 to up, as the board's device tree asks, and puts it back at unload (default 0). The bit layout of the pull fields is derived from the register words measured on the Pi 5, not read in a vendor source. Measured on the Pi 5: the word reads back as predicted, the radio answers, `l2ping` to a Pi 3 B 20 of 20, unload restores the word ([docs/pi5.md](docs/pi5.md) section 3, `rpi5bt(4)`).
