@@ -4,13 +4,13 @@ A built `cywfm.ko` for cards prepared without a compiler on the board ([docs/ins
 
 | Directory | Module | Built on | SHA-256 |
 | --- | --- | --- | --- |
-| `freebsd-15.1-arm64/` | `0.22.20-t97` | FreeBSD 15.1-RELEASE-p7, GENERIC arm64 (`kern.osreldate` 1501000), `mmcbr`, on a Pi 5 | `aed36cbdbcde0d5cf55967d07d5c3209bee7e281527a5f0fbfd65507947141dc` |
+| `freebsd-15.1-arm64/` | `1.0.0` | FreeBSD 15.1-RELEASE-p7, GENERIC arm64 (`kern.osreldate` 1501000), `mmcbr`, on a Pi 5 | `3b546a12e8acc66e23dcfec84b0f49d9e5ad9c5abf8c3360a01b481b59dc4bbf` |
 
-The file is the module built on the Pi 5 from the sources of the `v0.22.20` tag (`-Werror`, 0 warnings). It is not compared with a build on another board. Check a copy with the `SHA256` file beside it. The two prepare-card scripts read the module from this directory.
+The file is the module built on the Pi 5 from the sources of the `v1.0.0` tag (`-Werror`, 0 warnings). It is not compared with a build on another board. Check a copy with the `SHA256` file beside it. The two prepare-card scripts read the module from this directory.
 
 FreeBSD 15.0 was supported earlier; its build is no longer shipped here, but stays in the git history at the `v0.22.11` tag and as an asset of pre-release `0.22.11`.
 
-The release archives are on the GitHub releases page of [spagu/freebsd-rpi-wifi](https://github.com/spagu/freebsd-rpi-wifi/releases), one archive per FreeBSD release.
+The release archives up to 0.22.20 are on the GitHub releases page of [spagu/freebsd-rpi-wifi](https://github.com/spagu/freebsd-rpi-wifi/releases), one archive per FreeBSD release.
 
 ## Which kernels a module loads on
 
@@ -30,7 +30,7 @@ Then update the table above. The chip's firmware files are not in this directory
 
 ## The release archive
 
-`make package` packs one archive for one FreeBSD release and architecture. Published archives are on the releases page named above.
+`make package` packs one archive for one FreeBSD release and architecture. 
 
 ```
 make package    # builds driver/cywfm.ko, then runs tools/package.sh

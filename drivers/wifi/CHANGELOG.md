@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
+The module moved to the shared version of the repository: `VERSION` at the top gives `hw.cywfm.version` (`1.0.0`, from `0.22.21-t98`). A test build adds `-t<task>` to it in `CYWFM_TEST_SUFFIX` of `driver/cywfm.c`; a release has none. `tools/package.sh` names the archive after `VERSION`.
+
 ### Fixed
 - **Two boards no longer share one Wi-Fi address.** When the firmware reports the default address of its NVRAM file, which is the same on every board, the module now uses an address derived from the board's serial number (device tree `serial-number`, or the SMBIOS serial on a board without a device tree). It is locally administered and the same at every load. Before, a Pi 5 and a Pi 4 in that state took each other's link and DHCP lease. A chip that reports its own address keeps it.
   - **Changed behaviour on the Pi 5:** its Wi-Fi address changes with this version, and so does its DHCP lease. `hw.cywfm.board_mac=0` keeps the old address.
@@ -12,12 +16,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - The "Board report" issue template moved to `.github/ISSUE_TEMPLATE/` at the top of the repository, where GitHub reads it, and sets the labels `board report` and `driver: wifi`.
-
-## [1.0.0] - 2026-12-14
-
-The module moved to the shared version of the repository: `VERSION` at the top gives `hw.cywfm.version` (`1.0.0`, from `0.22.21-t98`). A test build adds `-t<task>` to it in `CYWFM_TEST_SUFFIX` of `driver/cywfm.c`; a release has none. `tools/package.sh` names the archive after `VERSION`.
-
-### Changed
+- **The module in `release/` is `1.0.0`** (SHA-256 `3b546a12e8acc66e23dcfec84b0f49d9e5ad9c5abf8c3360a01b481b59dc4bbf`, FreeBSD 15.1, `mmcbr`), built on the Pi 5. [release/README.md](release/README.md).
 - **`driver/cywfm_board.c` uses `enum rpiBoard` and the board list of `common/rpi_board.[ch]`.** The table keeps only what the module does on each board. The same boards are recognised by the same device tree and SMBIOS names, `hw.cywfm.board` and the "handled as ..." line print the same text. `cywfmBoardName()` gives the name for the log. Host tests, `driver/cywfm_board.c` 100% of lines and branches; not loaded on a board.
 - **`tools/fetch-firmware.sh` runs `common/fetch-firmware.sh`** (one script for wifi and bluetooth). Options and output are unchanged; `tools/firmware.list` stays here.
 
