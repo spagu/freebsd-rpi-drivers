@@ -52,6 +52,10 @@ All drivers share one version, written once in [VERSION](VERSION), and a release
 
 The drivers came from six repositories. `git log --follow` and `git blame` reach their first commits. In commit messages, `freebsd-rpi-soc#3` means issue 3 of that old repository. [tools/import-history.sh](tools/import-history.sh) brings in commits that still land there.
 
+## Support
+
+The drivers are free to use. Sponsors are welcome: [buymeacoffee.com/spagu](https://buymeacoffee.com/spagu) and [thanks.dev/spagu](https://thanks.dev/spagu).
+
 ## License
 
 BSD-2-Clause, see [LICENSE](LICENSE). The firmware files in `drivers/wifi` and `drivers/bluetooth` are under their vendors' licences.

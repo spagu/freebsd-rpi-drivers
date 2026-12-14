@@ -4,6 +4,10 @@ Changes to the repository as a whole. Each driver has its own changelog in its d
 
 ## [Unreleased]
 
+### Added
+
+- Sponsor links: `.github/FUNDING.yml` and a Support section in the README.
+
 ## [1.0.0] - 2026-12-14
 
 ### Added
