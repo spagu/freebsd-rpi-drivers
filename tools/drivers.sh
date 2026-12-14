@@ -1,11 +1,12 @@
 #!/bin/sh
 # Run one make target in several driver directories.
 #
-# usage: tools/drivers.sh [-n] list|build|install|test|clean [driver|board ...]
+# usage: tools/drivers.sh [-n] [-k] list|build|install|test|clean [driver|board ...]
 #
 # With no names: every driver.  A board name (pi5, pi4, pi3, zero2w, pi2)
 # stands for the drivers that board can use.  -n prints the commands only.
-# The first failure stops the run.  MAKE sets the make program.
+# The first failure stops the run; with -k the run goes on, lists every
+# failed driver and make target at the end, and exits 1.  MAKE sets the make program.
 set -eu
 
 allDrivers="wifi bluetooth audio soc rp1 fan"
@@ -42,11 +43,16 @@ targetsOf() {
 }
 
 dry=
-if [ "${1:-}" = -n ]; then
-	dry=1
+keep=
+while [ $# -gt 0 ]; do
+	case $1 in
+	-n) dry=1 ;;
+	-k) keep=1 ;;
+	*) break ;;
+	esac
 	shift
-fi
-[ $# -gt 0 ] || die "usage: drivers.sh [-n] list|build|install|test|clean [driver|board ...]"
+done
+[ $# -gt 0 ] || die "usage: drivers.sh [-n] [-k] list|build|install|test|clean [driver|board ...]"
 action=$1
 shift
 [ $# -gt 0 ] || set -- all
@@ -67,10 +73,24 @@ if [ "$action" = list ]; then
 	exit 0
 fi
 
+failed=
 for name in $names; do
 	targets=$(targetsOf "$action" "$name") || exit 2
 	for target in $targets; do
 		echo "==> drivers/$name: make $target"
-		[ -n "$dry" ] || (cd "$top/drivers/$name" && ${MAKE:-make} "$target")
+		[ -n "$dry" ] && continue
+		status=0
+		(cd "$top/drivers/$name" && ${MAKE:-make} "$target") || status=$?
+		[ "$status" -ne 0 ] || continue
+		[ -n "$keep" ] || exit "$status"
+		failed="$failed drivers/$name:$target"
+		break
 	done
 done
+
+if [ -n "$failed" ]; then
+	for item in $failed; do
+		echo "FAILED: ${item%:*} (make ${item#*:})" >&2
+	done
+	exit 1
+fi

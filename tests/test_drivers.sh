@@ -38,6 +38,17 @@ check "real run calls make in the driver" "==> drivers/fan: make test called tes
     "$(MAKE="echo called" $run test fan | xargs)"
 MAKE=false $run test fan soc > /dev/null 2>&1
 check "a failed make stops the run" 1 $?
+out=$(MAKE=false $run -k test fan soc 2>&1)
+check "-k exit code" 1 $?
+check "-k runs every driver" 2 "$(echo "$out" | grep -c '^==> ')"
+check "-k reports each failure" "drivers/fan (make test) drivers/soc (make test)" \
+    "$(echo "$out" | sed -n 's/^FAILED: //p' | xargs)"
+out=$(MAKE=true $run -k test fan soc 2>&1)
+check "-k all good exit code" 0 $?
+check "-k all good says nothing failed" 0 "$(echo "$out" | grep -c '^FAILED')"
+out=$(MAKE=false $run -n -k test fan 2>&1)
+check "-k with -n" 0 $?
+check "-k before -n" 0 "$(MAKE=false $run -k -n test fan > /dev/null 2>&1; echo $?)"
 $run list pi9 > /dev/null 2>&1
 check "unknown name" 2 $?
 $run fly fan > /dev/null 2>&1

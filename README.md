@@ -36,6 +36,8 @@ make fan                   # build one driver
 
 `make test` runs the host tests, also on other systems.
 
+`tools/drivers.sh build|install|test|clean [driver|board ...]` runs one target in several drivers; `-k` goes on after a failure, lists the failed drivers at the end and exits 1.
+
 Setup guides and the list of what works on which board: [freebsd.tradik.com/rpi](https://freebsd.tradik.com/rpi/).
 
 ## Shared code

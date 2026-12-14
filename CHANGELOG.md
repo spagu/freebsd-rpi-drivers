@@ -7,6 +7,11 @@ Changes to the repository as a whole. Each driver has its own changelog in its d
 ### Added
 
 - Sponsor links: `.github/FUNDING.yml` and a Support section in the README.
+- `tools/drivers.sh -k`: go on after a failed driver, list every failure at the end, exit 1.
+
+### Fixed
+
+- `drivers/bluetooth/tools/Makefile`: the userland tools no longer get `-I../driver`, so the kernel `machine` symlink of a module build cannot mix SYSDIR headers into them. The three headers they need are copied to `tools/inc/`.
 
 ## [1.0.0] - 2026-12-14
 

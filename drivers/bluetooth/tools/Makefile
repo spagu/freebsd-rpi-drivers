@@ -15,7 +15,11 @@ INSTALL?=	install
 CC?=		cc
 CFLAGS?=	-O2 -pipe
 WARNS=		-Wall -Wextra -Werror
-INCS=		-I${.CURDIR}/../lib -I${.CURDIR}/../driver
+# Only three headers of driver/ are needed.  They are copied to inc/ so that
+# no -I points at driver/, where a module build leaves its `machine` symlink
+# to the kernel headers of SYSDIR; those must never reach a userland build.
+INCDIR=		${.CURDIR}/inc
+INCS=		-I${.CURDIR}/../lib -I${INCDIR}
 
 LIBDIR=		${.CURDIR}/../lib
 DRVDIR=		${.CURDIR}/../driver
@@ -50,11 +54,17 @@ HDRS=		${LIBDIR}/bthci.h ${LIBDIR}/btaddr.h ${LIBDIR}/btboard.h ${LIBDIR}/btgpio
 		${LIBDIR}/btuartint.h ${LIBDIR}/btbringup.h \
 		${LIBDIR}/btbringupint.h ${LIBDIR}/btplan.h ${LIBDIR}/btwait.h ${LIBDIR}/hcd.h \
 		${LIBDIR}/btatt.h \
-		${DRVDIR}/auxmu.h ${DRVDIR}/h4frame.h ${DRVDIR}/ng_h4.h \
+		${INCDIR}/auxmu.h ${INCDIR}/h4frame.h ${INCDIR}/ng_h4.h \
 		${.CURDIR}/rpibtlink.h
 COMPILE=	${CC} ${CFLAGS} ${WARNS} ${INCS} -c
 
 all: ${PROGS}
+
+.for h in auxmu.h h4frame.h ng_h4.h
+${INCDIR}/${h}: ${DRVDIR}/${h}
+	mkdir -p ${INCDIR}
+	cp ${DRVDIR}/${h} ${.TARGET}
+.endfor
 
 # Explicit rules, no .PATH: the kernel builds leave their own h4frame.o in
 # driver/ and auxmu.o in driver/rpibtaux/, and those objects must never be
@@ -95,5 +105,6 @@ install: all
 
 clean:
 	rm -f ${PROGS} ${ALL_OBJS}
+	rm -rf ${INCDIR}
 
 .PHONY: all install clean

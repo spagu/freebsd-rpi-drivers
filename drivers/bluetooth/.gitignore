@@ -77,3 +77,6 @@ board-matrix.md
 
 # Host test build output
 /tests/build/
+
+# Header copies of the userland tools build
+/tools/inc/
