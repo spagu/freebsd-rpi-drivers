@@ -2,11 +2,11 @@
 name: Board report
 about: A board the module has no profile for, or a run on a board not listed as tested
 title: "Board report: <board model>"
-labels: board
+labels: ["board report", "driver: wifi"]
 ---
 
 <!--
-Run on the board (FreeBSD, as root); it only reads:
+Run on the board, in drivers/wifi (FreeBSD, as root); it only reads:
 
     sh tools/board-report.sh -d dump.txt > report.md
 

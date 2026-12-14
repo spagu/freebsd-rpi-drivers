@@ -98,6 +98,7 @@ Each item has run on a tested board.
 - **Station mode** at 2.4 GHz on every tested board and at 5 GHz on the Pi 4.
 - **WPA2-PSK** and open networks.
 - **Access point mode** with `hostapd(8)`, open and WPA2-PSK, with clients on the Pi 5 and the Zero 2 W ([test plan](docs/hostap-test-plan.md), [runs](docs/boards.md)).
+- **Station address:** the chip's own where it has one; on the Pi 5, whose chip has none, an address derived from the board's serial number, or the one set in `hw.cywfm.macaddr` ([docs/mac-address.md](docs/mac-address.md)).
 - **IPv6** as a station: link-local, global and ULA addresses on the Pi 3 Model B, Pi 4 and Pi 5 ([docs/boards.md](docs/boards.md)).
 - **Start at boot** from `rc.conf(5)`.
 - **Reassociation** after the access point restarts.

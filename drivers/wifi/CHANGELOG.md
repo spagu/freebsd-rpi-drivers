@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- **Two boards no longer share one Wi-Fi address.** When the firmware reports the default address of its NVRAM file, which is the same on every board, the module now uses an address derived from the board's serial number (device tree `serial-number`, or the SMBIOS serial on a board without a device tree). It is locally administered and the same at every load. Before, a Pi 5 and a Pi 4 in that state took each other's link and DHCP lease. A chip that reports its own address keeps it.
+  - **Changed behaviour on the Pi 5:** its Wi-Fi address changes with this version, and so does its DHCP lease. `hw.cywfm.board_mac=0` keeps the old address.
+  - New tunables `hw.cywfm.macaddr` (an address to use) and `hw.cywfm.board_mac` (default 1), new read-only `hw.cywfm.mac_source` (`chip`, `tunable`, `board`, `nvram`). The `MAC address` log line now ends with the source.
+  - Runs on the Pi 5; not run on the other boards. [docs/mac-address.md](docs/mac-address.md), [docs/sysctl.md](docs/sysctl.md), cywfm(4).
+
+### Changed
+- The "Board report" issue template moved to `.github/ISSUE_TEMPLATE/` at the top of the repository, where GitHub reads it, and sets the labels `board report` and `driver: wifi`.
+
 ## [1.0.0] - 2026-12-14
 
 The module moved to the shared version of the repository: `VERSION` at the top gives `hw.cywfm.version` (`1.0.0`, from `0.22.21-t98`). A test build adds `-t<task>` to it in `CYWFM_TEST_SUFFIX` of `driver/cywfm.c`; a release has none. `tools/package.sh` names the archive after `VERSION`.

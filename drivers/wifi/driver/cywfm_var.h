@@ -730,6 +730,8 @@ int	cywfmCmdGetIf(struct cywfmSoftc *sc, uint8_t ifIdx, uint32_t cmd,
 /* cywfm_fwinit.c */
 int	cywfmFwSettings(struct cywfmSoftc *sc);
 int	cywfmFwIdentify(struct cywfmSoftc *sc);
+void	cywfmMacChoose(struct cywfmSoftc *sc);
+const char *cywfmMacSourceText(void);
 int	cywfmClmLoad(struct cywfmSoftc *sc);
 
 /* cywfm_btc.c */

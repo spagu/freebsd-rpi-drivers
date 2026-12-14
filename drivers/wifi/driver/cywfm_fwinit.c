@@ -43,7 +43,7 @@ SYSCTL_DECL(_hw_cywfm);
 SYSCTL_STRING(_hw_cywfm, OID_AUTO, fw_version, CTLFLAG_RD, cywfmSc.fwVersion,
     sizeof(cywfmSc.fwVersion), "Version string of the running firmware");
 SYSCTL_STRING(_hw_cywfm, OID_AUTO, mac, CTLFLAG_RD, cywfmSc.macText,
-    sizeof(cywfmSc.macText), "MAC address the firmware reports");
+    sizeof(cywfmSc.macText), "Station address in use");
 SYSCTL_STRING(_hw_cywfm, OID_AUTO, clm_version, CTLFLAG_RD,
     cywfmSc.clmVersion, sizeof(cywfmSc.clmVersion),
     "Version of the regulatory blob in the firmware");
@@ -114,8 +114,10 @@ cywfmFwIdentify(struct cywfmSoftc *sc)
 		return (EIO);
 	}
 	memcpy(sc->mac, buf, CYWFM_MAC_LEN);
+	cywfmMacChoose(sc);
 	snprintf(sc->macText, sizeof(sc->macText), "%6D", sc->mac, ":");
-	printf("cywfm: MAC address %s\n", sc->macText);
+	printf("cywfm: MAC address %s (%s)\n", sc->macText,
+	    cywfmMacSourceText());
 	return (0);
 }
 

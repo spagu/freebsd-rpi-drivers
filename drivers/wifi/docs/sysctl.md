@@ -49,6 +49,8 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `debug` | 0 | log every command and frame, except the per-command lines of the firmware download and read-back, and more detail in join and EAPOL lines |
 | `manage_pins` | 1 | the module switches the controller pins and cycles `WL_ON` itself, and restores them on unload ([boards.md](boards.md)) |
 | `keep_power` | 0 | diagnostic: leave the slot powered at unload |
+| `macaddr` | empty | station address to use (`aa:bb:cc:dd:ee:ff`, unicast); empty leaves the choice to the module ([mac-address.md](mac-address.md)) |
+| `board_mac` | 1 | when the firmware reports the default address of the NVRAM file: 1 uses an address derived from the board's serial number, 0 keeps the default |
 | `unload_reset` | 0 | diagnostic: reset after the CPU halt at unload (1 SDIO core, 2 chip watchdog); *live* |
 | `pi5_wl_on` | 0 | Raspberry Pi 5, bus `mmcbr`: the module drives `WL_ON` itself or through gpio(4) (0 off, 1 check, 2 cycle); compiled, not run; read at load |
 | `fw_verify` | 1 | read firmware and NVRAM back after download and compare |
@@ -452,7 +454,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Reset | `reset_status`, `irq_fix_active`, `irq_hidden` |
 | Card | `ocr`, `functions`, `vendor`, `device`, `bus_width_set`, `bus_clock_set` |
 | Chip | `chipid_reg`, `chip_id`, `chip_rev`, `chip_name`, `cores`, `erom_addr`, `erom`, `cpu_halted`, `ram_base`, `ram_size` |
-| Firmware | `board`, `fw_bytes`, `clm_bytes`, `nvram_bytes`, `download_ms`, `verify_ms`, `ht_ms`, `func2_ms`, `reset_vector`, `fw_version`, `mac`, `clm_version`, `clm_chunks`, `clm_ms` |
+| Firmware | `board`, `fw_bytes`, `clm_bytes`, `nvram_bytes`, `download_ms`, `verify_ms`, `ht_ms`, `func2_ms`, `reset_vector`, `fw_version`, `mac`, `mac_source`, `clm_version`, `clm_chunks`, `clm_ms` |
 | Poll and frames | `polling`, `polls`, `poll_us`, `rx_control`, `rx_event`, `rx_data`, `rx_glom`, `rx_other`, `rx_errors`, `rx_bad_seq`, `rx_seq_early`, `rx_seq_lost`, `rx_seq_back`, `rx_seq_shared`, `rx_seq_overflow`, `tx_frames`, `tx_waits`, `ctl_rtt_us`, `mailbox` |
 | Commands | `ctl_calls`, `ctl_timeouts`, `ctl_fw_errors`, `ctl_dropped`, `ctl_if_mismatch` |
 | Events | `ev_frames`, `ev_bad`, `ev_dropped`, `ev_handled` |

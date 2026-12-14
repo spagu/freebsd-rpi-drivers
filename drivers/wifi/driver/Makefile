@@ -28,6 +28,7 @@ SRCS+=	cywfm_fcguard.c cywfm_fcstall.c cywfm_fault.c
 SRCS+=	cywfm_download.c cywfm_erom.c cywfm_event.c cywfm_events.c
 SRCS+=	cywfm_evhandlers.c cywfm_firmware.c cywfm_frame.c cywfm_rxseq.c
 SRCS+=	cywfm_fw.c cywfm_fwget.c cywfm_fwinit.c cywfm_fwprobe.c
+SRCS+=	cywfm_macaddr.c cywfm_macrule.c
 SRCS+=	cywfm_glom.c cywfm_glomrx.c
 SRCS+=	cywfm_iface.c cywfm_ifacefw.c cywfm_ifacerule.c cywfm_ifnet.c
 SRCS+=	cywfm_ifstate.c cywfm_irq.c cywfm_intr.c cywfm_cardintr.c

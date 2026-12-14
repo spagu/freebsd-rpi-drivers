@@ -1,18 +1,39 @@
 # Wi-Fi station address
 
-Facts for a design of how `cywfm` picks the station address. Each claim is marked measured, read (file and line; FreeBSD sources are 15.1) or unverified.
+How `cywfm` picks the station address, and the facts behind it. Each claim is marked measured, read (file and line; FreeBSD sources are 15.1) or unverified.
 
-## What happens today
+## What the module does
 
-- The module reads `cur_etheraddr` once, after `bus:txglom` and before the regulatory blob, and copies it into `ic_macaddr`. It never writes an address (read: `driver/cywfm_fwinit.c` 108-118, `driver/cywfm.c` 290-298, `driver/cywfm_wlan.c` 642).
+The module reads `cur_etheraddr` after `bus:txglom` and before the regulatory blob, then decides (`driver/cywfm_macrule.c`, `driver/cywfm_macaddr.c`):
+
+1. `hw.cywfm.macaddr` holds a unicast address: that address is used.
+2. The firmware reports an address other than the `macaddr=` line of the NVRAM file: it is the chip's own and stays.
+3. The firmware reports the NVRAM default: the module uses an address derived from the board's serial number. The serial number is the `serial-number` property of the device tree root, or the SMBIOS system serial number (then the system UUID) on a board started without a device tree. The address is the same at every load and is marked as locally administered. `hw.cywfm.board_mac=0` switches this off.
+4. No serial number, or step 3 switched off: the NVRAM default stays and the log says so.
+
+A chosen address is written to `cur_etheraddr` before the radio comes up and read back. If the firmware refuses it, the firmware's address stays in use. `hw.cywfm.mac` shows the address in use and `hw.cywfm.mac_source` where it came from: `chip`, `tunable`, `board` or `nvram`.
+
+A Pi 5 therefore gets a new address with this version, and a new DHCP lease with it. To keep the old one, set `hw.cywfm.board_mac=0` or put the old address into `hw.cywfm.macaddr`.
+
+Measured on the Pi 5 (FreeBSD 15.1-RELEASE-p7, version 1.0.0 with this change):
+
+- Board address: 14 of 14 loads reported the same address with source `board`, and joined the WPA2 network, with a DHCP lease other than that of the NVRAM default.
+- `hw.cywfm.macaddr`: 1 of 1 load used the given address and joined.
+- `hw.cywfm.board_mac=0`: 9 of 9 loads kept the NVRAM default.
+- 8 loads with the default and 8 with the board address, alternating: all 16 joined. Of 30 pings to the router at least 27 came back on every 2.4 GHz join with either address. On the 5 GHz joins (2 with the default, 3 with the board address, signal about -80 dBm) between 9 and 29 came back.
+
+Not run on the Pi 4, Pi 3 Model B and Zero 2 W. There the chip normally reports its own address, so the module leaves it alone.
+
+## What the firmware reports
+
 - Every 43455 NVRAM file in `firmware/` has the same active `macaddr=` line (read: line 9 of `brcm/brcmfmac43455-sdio.txt`, `brcm/brcmfmac43456-sdio.txt`, `brcmfmac43455-sdio.raspberrypi,4-model-b.txt`). The 43430 and 43436s files share another default (read: line 12).
-- The Pi 5 always comes up with the NVRAM default (measured, modules 0.22.21-t98 and 0.22.11-t88).
+- On the Pi 5 the firmware always reports the NVRAM default (measured, modules 0.22.21-t98 and 0.22.11-t88).
 - The Pi 4 normally comes up with its own address, next to that of `genet0` ([hardware.md](hardware.md), line 69): `perm_etheraddr` and `cur_etheraddr` both read it, and it is not the NVRAM default (measured, 20 of 20 loads with the network).
 - The Pi 4 reported the NVRAM default in two kinds of runs (measured). Once on 21 loads in a row: the first load after about 20 hours of uptime, 20 reload cycles, then the boot copy of the module. And in each of three series of loads with `hw.cywfm.monitor=1`, at load 2, 3 and 8 of the series; the 20 loads with the network had none. In that state `perm_etheraddr` reads the NVRAM default too, so the firmware did not find its own address at all, and the chip state registers read as usual (`sleepcsr` 0x3, `clkcsr` 0xd2, CPU not in reset). Two more unload and load cycles did not clear it, nor did a load with `keep_power=1` and `unload_reset=2`. A board restart did, 3 of 3, and the own address stayed on later reloads of the same module. That monitor loads cause it is not shown: 3 of 3 series against 0 of 20 is an inference, and one monitor session of `tools/rf-survey.sh` was followed by a load with the own address.
 - With both boards on the default, the access point dropped one of them (deauthentication, reason 7) and DHCP gave the Pi 4 the Pi 5's lease (measured, once, in the stretch of 21 loads). While the default was in use in the monitor series no network was started on the Pi 4, so no collision happened there.
 - Pi 3 Model B and Zero 2 W: no problem seen, not measured either way.
 
-The module writes nothing and the NVRAM line is the same everywhere, so the Pi 4's own address comes from inside the chip, and the firmware prefers it to NVRAM `macaddr` (inferred from the above). Which store holds it (OTP or other) and the firmware's order are in no vendor document found (unverified).
+The NVRAM line is the same everywhere and those modules wrote no address, so the Pi 4's own address comes from inside the chip, and the firmware prefers it to NVRAM `macaddr` (inferred from the above). Which store holds it (OTP or other) and the firmware's order are in no vendor document found (unverified).
 
 ## Where a board's own address can come from
 
@@ -50,20 +71,10 @@ Measured on the Pi 5 with module 0.22.21-t98, one run:
 
 `wlanaddr` sets `IEEE80211_CLONE_MACADDR`, and net80211 then passes `icp_macaddr` instead of `ic_macaddr` (read: `ieee80211_ioctl.h` 881, `ieee80211_freebsd.c` 156-157) on to `ether_ifattach()` (read: `ieee80211.c` 710). `cywfmApVapCheck()` refuses it for an access point on the primary interface (read: `driver/cywfm_apif.c` 223-227). A primary station takes it into the ifnet while the firmware keeps its own address (read: `driver/cywfm_wlan.c` 460-496), and `ifconfig wlan0 ether` reaches no driver method (read: `ieee80211_freebsd.c` 1128-1131). With the same address written to `cur_etheraddr` first, a station created with `wlanaddr` works (measured on the Pi 5, above); with the two addresses different the effect on air is unverified. `ether_gen_addr_byname()` derives a stable address from `kern.hostuuid`, or a random one without it (read: `if_ethersubr.c` 1477-1521).
 
-## Design options
-
-| Option | Needs |
-| --- | --- |
-| Write a board address when the firmware reports the NVRAM default | the default from the packed NVRAM; a source per board (mailbox on FDT boards; on the Pi 5 the SMBIOS serial is a candidate); the `cur_etheraddr` write, which works on the Pi 5 before the radio is up |
-| Tunable `hw.cywfm.macaddr` | a unicast check, the same write, a man page entry |
-| `wlanaddr` on the primary station | the write before `WLC_UP`, a refusal while up |
-| `ether_gen_addr_byname()` as fallback | a stable `kern.hostuuid`; stable per installation, not per board |
-| Sysctl naming where the address came from | the code that picks it |
-
-## To measure before a design
+## Still to measure
 
 - Pi 4: the access point with a client, and the Pi 4 alone as a 2.4 GHz station of the Pi 5's access point, with the address of each board known.
 - Pi 4: `chip_state` (PMU `res_state`) and an OTP read in the good and in the default state, and whether a monitor load brings the default on at all (a series of plain loads against a series with `hw.cywfm.monitor=1`).
 - Pi 3 B and Zero 2 W: `hw.cywfm.mac` against the NVRAM default.
 - Pi 5 under UEFI: SMBIOS carries a 16-character system serial, equal to the planar serial, and a system UUID (measured, `kenv`). Whether the serial is the board's own and whether ACPI carries an address is not checked.
-- Pi 4: the same `cur_etheraddr` write, in the good state and in the default state.
+- Pi 4: a load in the default state with this version, to see the board address taken there.

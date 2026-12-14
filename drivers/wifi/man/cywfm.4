@@ -386,6 +386,19 @@ Default empty.
 .It Va keep_power
 Leave the slot powered at unload.
 Default 0.
+.It Va macaddr
+Station address to use, as
+.Li aa:bb:cc:dd:ee:ff .
+It must be a unicast address.
+Default empty: the chip's own address, or the board's (see
+.Va board_mac ) .
+.It Va board_mac
+What to do when the firmware reports the default address of its NVRAM file,
+which is the same on every board that uses the file.
+1: use an address derived from the board's serial number, the same at every
+load and marked as locally administered.
+0: keep the default.
+Default 1.
 .It Va card_guard
 Hold the SD card controller during load and unload.
 Default 0.
@@ -794,7 +807,17 @@ string of the device tree root, or the board name in use.
 .It Va hw.cywfm.chip_name , hw.cywfm.chip_id , hw.cywfm.chip_rev
 The chip as read from it.
 .It Va hw.cywfm.fw_version , hw.cywfm.clm_version , hw.cywfm.mac
-Firmware version, regulatory data version and MAC address.
+Firmware version, regulatory data version and the station address in use.
+.It Va hw.cywfm.mac_source
+Where the station address came from:
+.Li chip
+(the chip's own),
+.Li tunable
+.Pq Va hw.cywfm.macaddr ,
+.Li board
+(derived from the board's serial number) or
+.Li nvram
+(the default of the NVRAM file).
 .It Va hw.cywfm.download_ms , hw.cywfm.verify_ms
 Time to write the firmware and NVRAM, and to read them back.
 .Va verify_ms
