@@ -10,7 +10,7 @@ The file is the module built on the Pi 5 from the sources of the `v1.0.0` tag (`
 
 FreeBSD 15.0 was supported earlier; its build is no longer shipped here, but stays in the git history at the `v0.22.11` tag and as an asset of pre-release `0.22.11`.
 
-The release archives up to 0.22.20 are on the GitHub releases page of [spagu/freebsd-rpi-wifi](https://github.com/spagu/freebsd-rpi-wifi/releases), one archive per FreeBSD release.
+The release archives are on the GitHub releases page of [spagu/freebsd-rpi-drivers](https://github.com/spagu/freebsd-rpi-drivers/releases), one archive per FreeBSD release. Archives up to 0.22.20 are on the page of [spagu/freebsd-rpi-wifi](https://github.com/spagu/freebsd-rpi-wifi/releases).
 
 ## Which kernels a module loads on
 
