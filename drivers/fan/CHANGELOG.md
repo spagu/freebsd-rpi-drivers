@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Removed
+
+- `patches/` with fixes for another project's fan modules. They are out of scope for this repository.
+
 ## 1.0.0 (2026-12-14)
 
 The driver moved to the shared version of the repository (`VERSION` at the top, `1.0.0`, from the unreleased `0.1.0`). `rp1fan.ko` carries it as `rpi-drivers-version=1.0.0`.
@@ -17,5 +23,4 @@ Tested on a Raspberry Pi 5 Model B under FreeBSD 15.0-RELEASE (2026-11-29) and 1
 - `rp1fan`, a kernel module for the Raspberry Pi 5 fan: SoC temperature once a second, four levels with hysteresis, fan stopped below the first threshold, full speed without a valid sensor reading and after unload, a check of the board and of the RP1 chip before any register is written, `hw.rp1fan` sysctl tree with range checks.
 - Host tests for the logic and the register sequences, 100% line and branch coverage; `make coverage` fails below that.
 - `docs/fan-connector.svg`: where the fan plugs in.
-- `patches/upstream/`: three patches for the fan modules of `aphor/FreeBSD15-RPi5-modules` (sysctl range checks, invalid sensor reading, threshold mapping); tested on 15.1, except for an actual invalid sensor reading.
 - `Makefile`, `LICENSE` (BSD-2-Clause), `README.md`, `.gitignore`.

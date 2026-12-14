@@ -127,22 +127,7 @@ On the board, FreeBSD 15.1-RELEASE-p7, 2026-12-13:
 |---|---|
 | [driver/](driver/) | the module: `rp1fan_reg.h` registers, `rp1fan_logic.c` decisions, `rp1fan_hw.c` register sequences, `rp1fan_map.c` mapping, `rp1fan_sysctl.c` sysctl tree, `rp1fan.c` module events and timer |
 | [tests/](tests/) | host tests |
-| [patches/upstream/](patches/upstream/) | patches for another project's fan modules, below |
 | [CHANGELOG.md](CHANGELOG.md) | history |
-
-## Patches for aphor/FreeBSD15-RPi5-modules
-
-That repository has two fan modules of its own, `bcm2712` and `rpi5`. Three fixes for them are kept here as patch files, one commit each on top of its commit `ecacf2b`. They are tested on a Raspberry Pi 5 under FreeBSD 15.1, except for an actual invalid sensor reading.
-
-| Patch | What it changes |
-|---|---|
-| [rpi5-sysctl-range-checks.patch](patches/upstream/rpi5-sysctl-range-checks.patch) | registers the existing range-check handlers for `hw.rpi5.fan.*` |
-| [thermal-invalid-reading.patch](patches/upstream/thermal-invalid-reading.patch) | an invalid sensor reading returns `EIO` and is counted; `rpi5` then goes to the top level |
-| [rpi5-threshold-mapping.patch](patches/upstream/rpi5-threshold-mapping.patch) | threshold N selects speed N, fan stopped below `temp0` |
-
-```sh
-git checkout -b <name> ecacf2b && git am <patch>
-```
 
 ## Licence
 
