@@ -41,7 +41,7 @@ A change to shared code has to compile for both bus layers.
 - Every step of `cywfmInit()` and the bring-up has a mirror step in `cywfmStop()`, and the stop works after a start that failed halfway.
 - Nothing sleeps under a mutex. Nothing is logged in the hot path; messages are for errors and for `hw.cywfm.debug`.
 - A new `hw.cywfm.*` switch is off by default until 20 loads on a board show that it helps. Document it in [sysctl.md](sysctl.md) and in `man/cywfm.4`.
-- Every change to the driver raises `CYWFM_VERSION` in `driver/cywfm.c` above the version on `main` (`<x.y.z>-t<task>`).
+- The module version is `VERSION` at the top of the repository. A test build of a change sets `CYWFM_TEST_SUFFIX` in `driver/cywfm.c` to `-t<task>` (for example `1.0.0-t99`), so its runs stay apart from the release; a release has an empty suffix.
 - Radio regulation belongs to the firmware: the driver allows what the firmware allows.
 
 ### Locks

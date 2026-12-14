@@ -14,4 +14,5 @@ CFLAGS+= -I${.CURDIR}/../include
 # gets an empty opt_global.h, so say it here.
 CFLAGS+= -DINTRNG
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>

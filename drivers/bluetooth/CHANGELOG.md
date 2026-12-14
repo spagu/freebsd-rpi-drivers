@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
+The driver moved to the shared version of the repository (`VERSION` at the top, `1.0.0`, from `0.1.0`). `ng_h4.ko` and the other modules carry it as `rpi-drivers-version=1.0.0`; the unused `NG_H4_VERSION` is gone.
+
 ### Changed
 - **`tools/fetch-firmware.sh` runs `common/fetch-firmware.sh`** (one script for wifi and bluetooth). Options and output are unchanged; `tools/firmware.list` stays here.
 

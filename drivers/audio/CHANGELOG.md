@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
+The driver moved to the shared version of the repository (`VERSION` at the top, `1.0.0`, from `0.3.0`). Every module carries it as `rpi-drivers-version=1.0.0`.
+
 ### Added
 - Patch 0004, test instruments (test only): `hw.vchiq.bulk_debug=3` decodes a probe receive longer than 128 bytes by its head and tail line, and refuses a wrong probe form or probe count with a line that names it. A refused probe block fails the sysctl write with `ENOMEM` and leaves `bulk_debug` at the value it had. New `hw.vchiq.bulk_floor_watch` (seconds, at most 60) keeps the floor block of a receive after the bulk ends, reads it from RAM every 100 ms and prints each change and a summary. Described in `vchiq(4)`.
 - `bcm2835_pwmaudio` prints one line at load when the PWM node matches on a board that is not in its list (Zero 2 W) and does not attach. Sysctls `cm_ctl` and `cm_div` show the clock manager registers.

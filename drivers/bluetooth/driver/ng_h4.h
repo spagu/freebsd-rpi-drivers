@@ -38,7 +38,6 @@
 #include "h4frame.h"
 
 #define NG_H4_NODE_TYPE	"h4"
-#define NG_H4_VERSION	"0.1.0"
 #define NGM_H4_COOKIE	1796256000
 
 #define NG_H4_HOOK_TTY	"tty"		/* peer: ng_tty "hook" */

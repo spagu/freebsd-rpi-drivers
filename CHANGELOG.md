@@ -4,8 +4,11 @@ Changes to the repository as a whole. Each driver has its own changelog in its d
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
 ### Added
 
+- `VERSION`: the one place of the version, `1.0.0`. Every module Makefile reads it through `common/version.mk` and every module carries it as `rpi-drivers-version=1.0.0` (`common/rpi_version.c`); `hw.cywfm.version` and `tools/package.sh` of wifi use it, the README badges show it. `tests/test_versions.sh`, part of `make test`, fails when a version in the tree differs from it.
 - The six driver repositories in one place, with full history: `drivers/wifi`, `bluetooth`, `audio`, `soc`, `rp1` and `fan`. Old tags are now `<driver>-<version>`.
 - One `Makefile` for all drivers: `make`, `make <driver>`, `make BOARD=<board>`, `make install`, `make test`.
 - The open issues of the old repositories, each with the label of its driver.
@@ -17,7 +20,7 @@ Changes to the repository as a whole. Each driver has its own changelog in its d
 - `make -j` works: a `cd` in one command line no longer leaks into the next line of the same target (audio, bluetooth, soc, rp1, fan, wifi and the top `Makefile`). `tests/test_makefiles.sh`, part of `make test`, checks it.
 - `common/rpi_board.[ch]`: the board list also has the Compute Module 5 and the Pi 500, with `rpiBoardCompatible()`, `rpiBoardByCompatible()` and `rpiBoardProduct()`. `rpiBoardByFdt()` still returns the same boards as before. `drivers/wifi` takes its board names from this list.
 - `common/fetch-firmware.sh`: one firmware download script for wifi and bluetooth. `drivers/wifi/tools/fetch-firmware.sh` and `drivers/bluetooth/tools/fetch-firmware.sh` stay as thin wrappers that run it, so every command line works as before. A copy in `firmware/` whose sum does not match is now downloaded again in wifi too (it was an error before); a download is still used only when its sum matches.
-- All drivers share one version from now on. The first release here will be 1.0.0, tagged `v1.0.0`.
+- All drivers share one version from now on: 1.0.0, tagged `v1.0.0`. It is above the last version of every old repository (wifi 0.22.21-t98, audio 0.3.0, soc 0.2.0, rp1 0.2.0, bluetooth 0.1.0, fan 0.1.0).
 
 ### Removed
 

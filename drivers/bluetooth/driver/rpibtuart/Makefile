@@ -10,4 +10,5 @@ KMOD=		rpibtuart
 SRCS=		rpibtuart.c pl011regs.c bus_if.h device_if.h
 CFLAGS+=	-I${.CURDIR}/..
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>

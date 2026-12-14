@@ -11,4 +11,5 @@ SRCS+=	bus_if.h device_if.h ofw_bus_if.h
 
 CFLAGS+= -I${COMMON}
 
+.include "${.CURDIR}/../../../common/version.mk"
 .include <bsd.kmod.mk>

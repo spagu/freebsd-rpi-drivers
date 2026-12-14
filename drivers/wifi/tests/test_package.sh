@@ -87,10 +87,10 @@ no "missing module" "$PACKAGE" -k "$WORK/none.ko" -v 1 -r 15.1 -a arm64 -o "$WOR
 no "version that is no file name" "$PACKAGE" -k "$WORK/fake.ko" -v '1/2' -r 15.1 -a arm64 -o "$WORK/c"
 ok "refusals made no archive" test ! -e "$WORK/c"
 
-# The default version is the one the driver reports.
-want=$(sed -n 's/^#define[[:space:]]*CYWFM_VERSION[[:space:]]*"\(.*\)".*/\1/p' "$REPO/driver/cywfm.c")
-ok "driver version found" test -n "$want"
-ok "default version is CYWFM_VERSION" sh -c "'$PACKAGE' -k '$WORK/fake.ko' -r 15.1 -a arm64 -o '$WORK/d' | grep -q 'cywfm-$want-freebsd-15.1-arm64.tar.gz'"
+# The default version is the one of the repository.
+want=$(cat "$REPO/../../VERSION")
+ok "version found" test -n "$want"
+ok "default version is VERSION" sh -c "'$PACKAGE' -k '$WORK/fake.ko' -r 15.1 -a arm64 -o '$WORK/d' | grep -q 'cywfm-$want-freebsd-15.1-arm64.tar.gz'"
 
 if [ "$fails" -ne 0 ]; then echo "$fails failed"; exit 1; fi
 echo "all ok"

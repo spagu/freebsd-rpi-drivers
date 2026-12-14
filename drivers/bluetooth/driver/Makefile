@@ -7,4 +7,5 @@ KMOD=		ng_h4
 SRCS=		h4frame.c ng_h4.c ng_h4_data.c ng_h4_msg.c
 CFLAGS+=	-I${.CURDIR}
 
+.include "${.CURDIR}/../../../common/version.mk"
 .include <bsd.kmod.mk>

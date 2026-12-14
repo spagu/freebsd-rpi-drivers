@@ -13,4 +13,5 @@ SRCS+=	device_if.h bus_if.h gpio_if.h gpiobus_if.h ofw_bus_if.h opt_platform.h
 
 CFLAGS+= -I${.CURDIR}/../common -I${.CURDIR}/../../../../common
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>

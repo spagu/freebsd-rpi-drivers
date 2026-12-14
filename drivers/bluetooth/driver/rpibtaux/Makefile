@@ -11,4 +11,5 @@ KMOD=		rpibtaux
 SRCS=		rpibtaux.c auxmu.c ofw_bus_if.h bus_if.h device_if.h
 CFLAGS+=	-I${.CURDIR}/..
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>

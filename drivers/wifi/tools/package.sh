@@ -12,7 +12,7 @@
 #
 #   -k module   cywfm.ko to pack (default driver/cywfm.ko)
 #   -o dir      where the archive goes (default: release/)
-#   -v version  module version (default: CYWFM_VERSION of driver/cywfm.c)
+#   -v version  module version (default: VERSION at the top of the repository)
 #   -r release  FreeBSD release, as in 15.1 (default: uname -r, cut at the dash)
 #   -a arch     architecture, as in arm64 (default: uname -m)
 #
@@ -47,7 +47,7 @@ while getopts "a:k:o:r:v:" opt; do
 	esac
 done
 
-[ -n "$VERSION" ] || VERSION=$(sed -n 's/^#define[[:space:]]*CYWFM_VERSION[[:space:]]*"\(.*\)".*/\1/p' "$REPO/driver/cywfm.c")
+[ -n "$VERSION" ] || VERSION=$(cat "$REPO/../../VERSION")
 [ -n "$REL" ] || REL=$(uname -r | sed 's/-.*//')
 [ -n "$ARCH" ] || ARCH=$(uname -m)
 for v in "$VERSION" "$REL" "$ARCH"; do

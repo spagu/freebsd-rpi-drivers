@@ -6,4 +6,5 @@ KMOD=	wdogpeek
 SRCS=	wdogpeek.c
 SRCS+=	device_if.h bus_if.h
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>

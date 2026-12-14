@@ -75,7 +75,13 @@
 #include "cywfm_start.h"
 #include "cywfm_var.h"
 
-#define	CYWFM_VERSION		"0.22.21-t98"
+/*
+ * The module version is VERSION at the top of the repository (RPI_VERSION,
+ * set by common/version.mk).  A test build adds "-t<task>" in
+ * CYWFM_TEST_SUFFIX; a release has none.
+ */
+#define	CYWFM_TEST_SUFFIX	""
+#define	CYWFM_VERSION		RPI_VERSION CYWFM_TEST_SUFFIX
 #define	CYWFM_STAGE_LEN		32
 
 MALLOC_DEFINE(M_CYWFM, "cywfm", "cywfm driver buffers");

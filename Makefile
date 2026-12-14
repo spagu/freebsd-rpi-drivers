@@ -31,6 +31,7 @@ test: test-tools
 test-tools:
 	@sh tests/test_drivers.sh
 	@sh tests/test_makefiles.sh
+	@sh tests/test_versions.sh
 	@(cd common/tests && $(MAKE) coverage)
 
 clean:

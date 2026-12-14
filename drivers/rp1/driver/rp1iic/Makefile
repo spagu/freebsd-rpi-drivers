@@ -14,4 +14,5 @@ SRCS+=	opt_acpi.h
 
 CFLAGS+=	-I${.CURDIR}/../include
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>

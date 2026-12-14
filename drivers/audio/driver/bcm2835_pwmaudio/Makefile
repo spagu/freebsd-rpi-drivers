@@ -10,6 +10,7 @@ SRCS=	bcm2835_pwmaudio.c pwmaudio_play.c pwmaudio_mixer.c pwmaudio_calc.c \
 SRCS+=	rpi_board.c rpi_detect.c
 SRCS+=	bus_if.h device_if.h ofw_bus_if.h channel_if.h mixer_if.h
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>
 
 .include "../post.mk"

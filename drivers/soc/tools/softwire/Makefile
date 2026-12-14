@@ -16,4 +16,5 @@ SRCS+=	device_if.h bus_if.h ofw_bus_if.h
 
 CFLAGS+= -I${.CURDIR}/../../driver/common -I${.CURDIR}/../../../../common -I${.CURDIR}/../../driver/rpibscs
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>

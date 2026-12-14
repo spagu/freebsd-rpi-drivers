@@ -11,6 +11,7 @@ SRCS+=	bus_if.h device_if.h channel_if.h mixer_if.h
 
 CFLAGS+=	${VCHIQ_CFLAGS}
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>
 
 .include "../post.mk"

@@ -6,6 +6,7 @@
   <img alt="FreeBSD 15, arm64 and armv7" src="https://img.shields.io/badge/FreeBSD-15%20arm64%20%C2%B7%20armv7-AB2B28?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white">
   <img alt="Raspberry Pi 5, 4, 3 B, 2 B and Zero 2 W" src="https://img.shields.io/badge/Raspberry%20Pi-5%20%C2%B7%204%20%C2%B7%203%20B%20%C2%B7%202%20B%20%C2%B7%20Zero%202%20W-C51A4A?style=flat-square&labelColor=1f2328&logo=raspberrypi&logoColor=white">
   <img alt="Six drivers" src="https://img.shields.io/badge/drivers-6-3D7EBB?style=flat-square&labelColor=1f2328">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-1A7F37?style=flat-square&labelColor=1f2328">
   <a href="https://freebsd.tradik.com/rpi/"><img alt="Setup guides at freebsd.tradik.com" src="https://img.shields.io/badge/guides-freebsd.tradik.com-0A7EA4?style=flat-square&labelColor=1f2328"></a>
   <a href="LICENSE"><img alt="Licence BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-6E7781?style=flat-square&labelColor=1f2328"></a>
 </p>
@@ -43,7 +44,7 @@ Setup guides and the list of what works on which board: [freebsd.tradik.com/rpi]
 
 ## Releases
 
-All drivers share one version, and a release is one tag `v<version>` for the whole repository. The first release here is 1.0.0, above the last version of every old repository, so no package sees its version go down. The older tags (`wifi-0.22.20` and the like) stay as they are.
+All drivers share one version, written once in [VERSION](VERSION), and a release is one tag `v<version>` for the whole repository. Every module carries it as `rpi-drivers-version=<version>` (`strings module.ko | grep rpi-drivers-version`). The first release here is 1.0.0, above the last version of every old repository, so no package sees its version go down. The older tags (`wifi-0.22.20` and the like) stay as they are.
 
 [CHANGELOG.md](CHANGELOG.md) lists each release; the driver changelogs hold the details.
 

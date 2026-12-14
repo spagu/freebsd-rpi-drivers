@@ -7,4 +7,5 @@ SRCS=	rp1peek.c rp1peek_logic.c opt_acpi.h
 
 CFLAGS+= -I${.CURDIR}/../../driver/rp1
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>

@@ -1,11 +1,11 @@
 <h1 align="center">freebsd-rpi-rp1</h1>
 
-<p align="center">FreeBSD 15.1 loadable modules for the RP1 I/O chip of the Raspberry Pi 5: GPIO, Ethernet, PWM, UARTs, I2C, SPI. <b>Release 0.2.0, host-tested and run on a Pi 5: GPIO, edge interrupts, Ethernet at 1000 Mbit/s and PWM1 pass their board tests; UART, I2C and SPI pass their loop-back and device tests on the header (SPI up to 50 MHz); PWM0 runs from `clk_pwm0`, generator 6. New in 0.2.0 and not yet run on a board: the named LEDs `pwr` and `act` of `rp1gpio` and the board scripts in `tools/`.</b></p>
+<p align="center">FreeBSD 15.1 loadable modules for the RP1 I/O chip of the Raspberry Pi 5: GPIO, Ethernet, PWM, UARTs, I2C, SPI. <b>Version 1.0.0, host-tested and run on a Pi 5: GPIO, edge interrupts, Ethernet at 1000 Mbit/s and PWM1 pass their board tests; UART, I2C and SPI pass their loop-back and device tests on the header (SPI up to 50 MHz); PWM0 runs from `clk_pwm0`, generator 6. New since 0.2.0 and not yet run on a board: the named LEDs `pwr` and `act` of `rp1gpio` and the board scripts in `tools/`.</b></p>
 
 <p align="center">
   <img alt="Licence BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-6E7781?style=flat-square&labelColor=1f2328">
   <img alt="FreeBSD 15.1 arm64" src="https://img.shields.io/badge/FreeBSD-15.1%20arm64-AB2B28?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white">
-  <img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-0550AE?style=flat-square&labelColor=1f2328">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-0550AE?style=flat-square&labelColor=1f2328">
   <img alt="Host test line coverage 100%" src="https://img.shields.io/badge/host%20tests-100%25%20lines-1A7F37?style=flat-square&labelColor=1f2328">
   <img alt="Board: phases 1 to 7" src="https://img.shields.io/badge/board-phases%201--7-1A7F37?style=flat-square&labelColor=1f2328">
 </p>

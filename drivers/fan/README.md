@@ -3,7 +3,7 @@
 ![FreeBSD 15.0 tested](https://img.shields.io/badge/FreeBSD%2015.0-tested-2DA44E?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white)
 ![FreeBSD 15.1 tested](https://img.shields.io/badge/FreeBSD%2015.1-tested-2DA44E?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white)
 ![Raspberry Pi 5](https://img.shields.io/badge/Raspberry%20Pi-5-C51A4A?style=flat-square&labelColor=1f2328&logo=raspberrypi&logoColor=white)
-![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-3D7EBB?style=flat-square&labelColor=1f2328)
+![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-3D7EBB?style=flat-square&labelColor=1f2328)
 ![Host test coverage 100%](https://img.shields.io/badge/host%20tests-100%25%20coverage-2DA44E?style=flat-square&labelColor=1f2328)
 ![Licence BSD-2-Clause](https://img.shields.io/badge/licence-BSD--2--Clause-6E7781?style=flat-square&labelColor=1f2328)
 

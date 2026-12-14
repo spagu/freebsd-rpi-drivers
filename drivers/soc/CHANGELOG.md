@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
+The driver moved to the shared version of the repository (`VERSION` at the top, `1.0.0`, from `0.2.0`). Every module carries it as `rpi-drivers-version=1.0.0`.
+
 ### Added
 - `tools/softwire` (`make softwire`): a test-only module that stands in for jumper wires with the internal pull resistors, as a copy of one pin to another and as an I2C master.
 - `tools/auxspi-loop.sh -s` (#3): SPI1 loop-back without a wire, every byte compared in modes 0 to 3.

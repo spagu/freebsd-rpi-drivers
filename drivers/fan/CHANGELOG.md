@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 1.0.0 (2026-12-14)
+
+The driver moved to the shared version of the repository (`VERSION` at the top, `1.0.0`, from the unreleased `0.1.0`). `rp1fan.ko` carries it as `rpi-drivers-version=1.0.0`.
 
 Tested on a Raspberry Pi 5 Model B under FreeBSD 15.0-RELEASE (2026-11-29) and 15.1-RELEASE-p7 (2026-12-13): build, load, fan speeds, range checks, unload, start at boot; on 15.1 also hysteresis and settings from `/etc/sysctl.conf`. Both releases run the same source. Results are in the README, section Tests.
 

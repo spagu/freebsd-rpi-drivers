@@ -23,4 +23,5 @@ uart_dev_mu_patched.c: ${SYSDIR}/dev/uart/uart_dev_mu.c ${.CURDIR}/../../patches
 	test $$(grep -c 'rpibtmuTxIdle)' ${.TARGET}) -eq 1
 	rm -f ${.TARGET}.tmp
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>

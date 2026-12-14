@@ -70,4 +70,5 @@ SRCS+=	opt_mmccam.h
 .error CYWFM_BUS is "${CYWFM_BUS}": mmcbr or sdiob
 .endif
 
+.include "${.CURDIR}/../../../common/version.mk"
 .include <bsd.kmod.mk>

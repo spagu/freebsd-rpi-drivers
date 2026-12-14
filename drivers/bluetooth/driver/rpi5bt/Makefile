@@ -15,4 +15,5 @@ SRCS+=		acpi_if.h bus_if.h device_if.h ofw_bus_if.h \
 		uart_if.h opt_acpi.h opt_ddb.h opt_platform.h
 CFLAGS+=	-I${.CURDIR} -I${COMMON}
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>

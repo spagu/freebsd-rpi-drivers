@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
+The module moved to the shared version of the repository: `VERSION` at the top gives `hw.cywfm.version` (`1.0.0`, from `0.22.21-t98`). A test build adds `-t<task>` to it in `CYWFM_TEST_SUFFIX` of `driver/cywfm.c`; a release has none. `tools/package.sh` names the archive after `VERSION`.
+
 ### Changed
 - **`driver/cywfm_board.c` uses `enum rpiBoard` and the board list of `common/rpi_board.[ch]`.** The table keeps only what the module does on each board. The same boards are recognised by the same device tree and SMBIOS names, `hw.cywfm.board` and the "handled as ..." line print the same text. `cywfmBoardName()` gives the name for the log. Host tests, `driver/cywfm_board.c` 100% of lines and branches; not loaded on a board.
 - **`tools/fetch-firmware.sh` runs `common/fetch-firmware.sh`** (one script for wifi and bluetooth). Options and output are unchanged; `tools/firmware.list` stays here.

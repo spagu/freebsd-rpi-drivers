@@ -22,6 +22,7 @@ SRCS+=	bus_if.h device_if.h ofw_bus_if.h gpio_if.h fdt_pinctrl_if.h \
 SRCS+=	audio_dai_if.c
 .endif
 
+.include "${.CURDIR}/../../../../common/version.mk"
 .include <bsd.kmod.mk>
 
 .include "../post.mk"

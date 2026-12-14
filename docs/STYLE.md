@@ -28,6 +28,6 @@ Documents mark facts about hardware:
 ## Commits and tags
 
 - One driver per commit where possible. Start the message with the driver: `soc: ...`.
-- All drivers share one version. A release is one tag `v<version>` for the whole repository, and it raises the number of every driver, changed or not.
+- All drivers share one version, written once in `VERSION` at the top; a Makefile, a script or a README badge never holds its own number (`tests/test_versions.sh` checks). A release is one tag `v<version>` for the whole repository, and it raises the number of every driver, changed or not.
 - A version never goes down. The first release here is 1.0.0, above the last version of every old repository.
 - The top `CHANGELOG.md` lists each release and the changes to `common/`, `tools/` and `docs/`. The driver changelogs hold the details.
