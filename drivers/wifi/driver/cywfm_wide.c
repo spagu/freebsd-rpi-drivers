@@ -13,9 +13,10 @@
  * no HT or VHT capability and the channel table stays the 20 MHz one.
  * With 1, cywfmWideRead() runs at attach and after each country change
  * (from cywfmWlChannels(), before the table is rebuilt): GET_VERSION
- * (the chanspec layout), "nmode", "vhtmode", "bw_cap" for 5 GHz
- * ("mimo_bw_cap" when it is not answered), "rxchain", the "chanspecs"
- * list and "per_chan_info" of each 5 GHz channel, all logged in two
+ * (the chanspec layout), "nmode", "vhtmode", "bw_cap" for 5 GHz,
+ * "mimo_bw_cap" (the fallback when bw_cap is not answered), "rxchain",
+ * the "chanspecs" list and "per_chan_info" of each 5 GHz channel, all
+ * logged in two
  * lines for the board session.  The capabilities follow from the first
  * read (cywfmWlWideCapsOf()) and stay for the life of the com, as
  * ieee80211_ifattach() takes them once; later reads refresh the list.
@@ -114,8 +115,7 @@ cywfmWideReadFw(struct cywfmSoftc *sc, struct cywfmWlWideFw *fw)
 	fw->nmode = cywfmWideInt(sc, "nmode", NULL);
 	fw->vhtmode = cywfmWideInt(sc, "vhtmode", NULL);
 	fw->bwCap5 = fw->dualband ? cywfmWideInt(sc, "bw_cap", &band5) : -1;
-	fw->mimoBwCap = fw->bwCap5 < 0 ? cywfmWideInt(sc, "mimo_bw_cap",
-	    NULL) : -1;
+	fw->mimoBwCap = cywfmWideInt(sc, "mimo_bw_cap", NULL);
 	fw->rxchain = cywfmWideInt(sc, "rxchain", NULL);
 }
 
