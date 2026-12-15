@@ -77,13 +77,13 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `country` | empty | two-letter country code sent at load, before the channel list is read; wins over the firmware's own country in net80211's regdomain |
 | `link_ms` | 1000 | interval of the link statistics read in state `RUN` (0 off, at most 60000 ms); *live* |
 | `recover` | 0 | automatic restarts allowed per load after a fatal fault, 0 to 10; 0: none, the interface goes down with one log line; a `sysctl` write outside 0 to 10 is refused with `EINVAL`, a loader tunable outside it is read as 0; *live*; measured on the Zero 2 W and the Pi 4 |
-| `ap_bssid_bcast` | 0 | access point: BSSID sent with `SET_SSID` (1 `ff:ff:ff:ff:ff:ff`, 0 zero); *live*; never run |
-| `ap_sec_vars` | 0 | access point: 1 sets `auth`, `wsec` and `wpa_auth` as variables at a BSS start; *live*; never run |
-| `ap_wme_off_always` | 0 | access point: 1 sends `wme_bss_disable` 1 for every RSN element; *live*; never run |
-| `ap_regulatory` | -1 | access point: the `SET_REGULATORY` value sent at a BSS start, -1 none; *live*; never run |
-| `ap_evcheck` | 1 | access point: which fields of `ASSOC_IND`/`REASSOC_IND` mean the firmware accepted the station; *live*; never run |
+| `ap_bssid_bcast` | 0 | access point: BSSID sent with `SET_SSID` (1 `ff:ff:ff:ff:ff:ff`, 0 zero); *live*; 1 not run |
+| `ap_sec_vars` | 0 | access point: 1 sets `auth`, `wsec` and `wpa_auth` as variables at a BSS start; *live*; 1 not run |
+| `ap_wme_off_always` | 0 | access point: 1 sends `wme_bss_disable` 1 for every RSN element; *live*; 1 not run |
+| `ap_regulatory` | -1 | access point: the `SET_REGULATORY` value sent at a BSS start, -1 none; *live*; values other than -1 not run |
+| `ap_evcheck` | 1 | access point: which fields of `ASSOC_IND`/`REASSOC_IND` mean the firmware accepted the station; *live*; values other than 1 not run |
 | `iface_create_ver` | 0 | second interface: the `interface_create` version sent; *live*; never run |
-| `ap_scb_authorize` | 0 | access point, WPA2: 1 sends `SET_SCB_AUTHORIZE` or `SET_SCB_DEAUTHORIZE` to the firmware; *live*; never run |
+| `ap_scb_authorize` | 0 | access point, WPA2: 1 sends `SET_SCB_AUTHORIZE` or `SET_SCB_DEAUTHORIZE` to the firmware; *live*; 1 not run |
 | `ap_wide` | 0 | 1 offers 40 and 80 MHz channels at 5 GHz; the monitor interface took them on the Pi 4, the access point never ran; loader tunable only |
 | `ap_hide_live` | 0 | access point: 1 applies `hidessid` to a running BSS without restarting it; *live*; run on the Zero 2 W with a connected client |
 | `ap_up_retry` | 1 | access point: 1 starts again an interface-up that net80211 dropped, or a vap left in RUN with no BSS; 0 switches it off; run on the Pi 4 and the Zero 2 W; loader tunable only |
@@ -184,7 +184,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
   The purpose: on the CYW43455 (Pi 4, Pi 5) the firmware's 802.11 sequence counter starts again at each load, so the first authentication can carry the number the access point already answered in the load before, and the access point can drop it as a duplicate. The burst is meant to move the counter. Whether it does is not measured: compiled and host-tested (`tests/test_wlburst.c`), never run on a board.
 
   The first join after a load is used up even with 0: `cywfmAssocSend()` sets the flag whatever the value (`driver/cywfm_assoc.c`, read in source). Writing 1 with `sysctl` after that join changes nothing until the next load. Set it as a loader tunable (`kenv` before `kldload`, or `loader.conf`) or before the first join. `cywfmStart()`, which the `recover` restart runs, reaches `cywfmAssocAttach()` through `cywfmWlAttach()` and clears the flag, so after a restart the next join is a first one again (read in source, not run).
-- `init_set`: A mask of settings Linux `brcmfmac` and OpenBSD `bwfm(4)` send at start and the module does not, sent once after the net80211 attach.
+- `init_set`: A mask of settings OpenBSD `bwfm(4)` sends at start and the module does not, sent once after the net80211 attach.
 
   1: scan times (`SET_SCAN_CHANNEL_TIME` 40 ms, `SET_SCAN_UNASSOC_TIME` 40 ms, `SET_SCAN_PASSIVE_TIME` 120 ms). 2: `mpc` 1. 4: `join_pref` (RSSI delta 8 for 5 GHz, then RSSI). 8: `bcn_timeout` 4. 16: infrastructure mode with the radio still down, so that with `join_down=0` the first join sends no `DOWN` and `UP` either. 32: `SET_BAND` (142) 2, the radio held to 2.4 GHz (neither driver sends it).
 
@@ -202,17 +202,18 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `country`: net80211 then reports regdomain `DEBUG` and these letters, and the module claims no other country at attach. Without it the module claims the firmware's own country in net80211's regdomain, as `ath(4)` does, so `ifconfig wlan0 create` without `country` applies no FCC/US default and `ifconfig wlan0` shows the firmware's country and no FCC transmit power. `country_claim` (read-only) tells which: 0 none (the firmware's country is not readable), 1 from `country`, 2 from the firmware's country, 3 the firmware's code has no number in net80211 (nothing claimed; `ifconfig` sets its default at create). Read-only after load: use `ifconfig wlan0 country XX` with the interface down. Measured: load without tunables, `country_claim` 2 on the Pi 4 and the Pi 5 (regdomain from the firmware's US), 3 on the Zero 2 W ([hostap-net80211.md](hostap-net80211.md), section 1.2).
 
-- `ap_bssid_bcast`: 1 sends `SET_SSID` at a BSS start with the BSSID `ff:ff:ff:ff:ff:ff` (OpenBSD), 0 with zero (Linux, the recommended variant; [hostap-firmware.md](hostap-firmware.md), section 2). Read at each start. Never run.
+- `ap_bssid_bcast`: 1 sends `SET_SSID` at a BSS start with the BSSID `ff:ff:ff:ff:ff:ff` (OpenBSD), 0 with zero (the default; [hostap-firmware.md](hostap-firmware.md), section 2). Read at each start. 0 runs on the Pi 4 and the Zero 2 W; 1 is not run.
 
-- `ap_sec_vars`: 1 sets `auth`, `wsec` and `wpa_auth` as variables (Linux). 0 uses the commands `SET_AUTH`, `SET_WSEC`, `SET_WPA_AUTH` that the station join uses ([hostap-firmware-security.md](hostap-firmware-security.md), section 1).
+- `ap_sec_vars`: 1 sets `auth`, `wsec` and `wpa_auth` as variables. 0 uses the commands `SET_AUTH`, `SET_WSEC`, `SET_WPA_AUTH` that the station join uses ([hostap-firmware-security.md](hostap-firmware-security.md), section 1).
 
-- `ap_wme_off_always`: Applies to WPA2 and WPA/WPA2 mixed. 1 sends `wme_bss_disable` 1 for every RSN element (OpenBSD). 0 follows the Linux rule: 0 when hostapd's element has replay counter bits, else 1.
+- `ap_wme_off_always`: Applies to WPA2 and WPA/WPA2 mixed. 1 sends `wme_bss_disable` 1 for every RSN element (OpenBSD). 0 sends 0 when hostapd's element has replay counter bits, else 1.
 
 - `ap_regulatory`: The value (0 or 1: country element in the beacon) is sent at a BSS start only when `GET_REGULATORY` answered at the first start. -1 sends none.
 
-- `ap_evcheck`: 1 checks status 0, 2 reason 0 (Linux), 3 both, 0 neither. A join that fails the check is logged (`join not taken`) and no node is made.
+- `ap_evcheck`: 1 checks status 0, 2 reason 0, 3 both, 0 neither. A join that fails the check is logged (`join not taken`) and no node is made.
 
-- `iface_create_ver`: 0 works as Linux does: version 1, then 2, then the version the firmware reports if it is 3. 1 to 3 send only that version. - `ap_scb_authorize`: 1 sends `SET_SCB_AUTHORIZE` (121) or `SET_SCB_DEAUTHORIZE` (122) when hostapd authorises or unauthorises a station. 0 changes only net80211's flag, which the data path reads. Whether the firmware needs the command is open ([hostap-firmware.md](hostap-firmware.md), section 5).
+- `iface_create_ver`: 0 tries version 1, then 2, then the version the firmware reports if it is 3. 1 to 3 send only that version.
+- `ap_scb_authorize`: 1 sends `SET_SCB_AUTHORIZE` (121) or `SET_SCB_DEAUTHORIZE` (122) when hostapd authorises or unauthorises a station. 0 changes only net80211's flag, which the data path reads. Whether the firmware needs the command is open ([hostap-firmware.md](hostap-firmware.md), section 5).
 
 - `ap_wide`: 1 offers 40 and 80 MHz channels at 5 GHz as far as the firmware's `chanspecs` list has them. It reads the values of [hostap-wide-dfs.md](hostap-wide-dfs.md) section 2 at attach and after each country change, and gives the com HT (and VHT) capabilities. Station vaps keep no HT or VHT flags. 0: the channel table and the commands at attach are those of the module without `ap_wide`.
 
@@ -242,7 +243,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `ap2_sta_override`: 1 sends `SET_PM` 0 and `roam_off` 1 while a second interface exists, whatever `pm` and `roam_off` say. 0 sends those two (probe B10).
 
-- `ap2_mpc_stop`: 1 sends `mpc` 1 as Linux does. 0 leaves the `mpc` 0 of the start.
+- `ap2_mpc_stop`: 1 sends `mpc` 1. 0 leaves the `mpc` 0 of the start.
 
 - `bus_hs`: Run on the Zero 2 W at 50 MHz and on the Pi 4 at 41.67 MHz. The stage `speed` follows `chipid` and checks the switch with chip ID reads on the data lines; a failed check goes back to the clock of `bus_clock` and is counted. -1 takes the board profile (`cywfmBoardTune()` in `driver/cywfm_board.c`, read in the source), which turns it on for no board, and on `sdiob` it is always off; an explicit -1 used to mean on. 0, and -1 where the profile has it off, read and write nothing and add no stage. [bus-high-speed.md](bus-high-speed.md).
 
@@ -358,7 +359,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 ### Long answers
 
-A firmware command carries a buffer length in its header, and the firmware answers with a buffer of that length. The module announces up to 8192 bytes, as Linux `brcmfmac` does (`BRCMF_DCMD_MAXLEN`). It sends at most 1518 bytes of the command, header included, as `brcmfmac` does (`BRCMF_TX_IOCTL_MAX_MSG_SIZE`); the length field still announces the whole buffer.
+A firmware command carries a buffer length in its header, and the firmware answers with a buffer of that length. The module announces up to 8192 bytes. It sends at most 1518 bytes of the command, header included; the length field still announces the whole buffer.
 
 A command frame thus takes up to three transfers of 512 bytes. An answer frame of up to 8704 bytes (`CYWFM_SDPCM_CTL_MAX_FRAME`) is read in transfers of 512 bytes into the receive buffer. Frames on the other channels keep the limit of 2048 bytes. The request part of a variable (name, NUL, value) still holds at most 484 bytes, and the command form above still takes at most 484 bytes of answer.
 
@@ -541,7 +542,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 - Scan, `scan_noise_odd`: Read-only unsigned counter, from the module load. It counts the records added to the scan table whose noise value is not 0 and is above -40 dBm; 0 means the firmware gave no value and is not counted. The record is added with the unchanged conversion, so the counter changes nothing in what net80211 sees. It exists because scan lists on the Pi 3 Model B showed signal and noise as `-23:-23` in every row at a cold start. A nonzero count says the firmware put something other than a measurement in the record. The noise measured on the Pi 3 Model B is -92 dBm. Read in source (`driver/cywfm_scan.c`, `driver/cywfm_wlscan.c`) and host-tested, 100% of lines and branches of `cywfm_wlscan.c`. Run on the Pi 3 Model B (0.22.21-t98): 0 after 5 of 5 scans and in 181 of 181 samples; it has not counted a record yet, because the `-23:-23` list was seen only with the boot module, which has no counter ([boards.md](boards.md#pi-3-model-b-scan-counter-reload-gate-and-monitor-02221-t98)).
 
 
-  Such a BSS has no HT elements, and Linux brcmfmac reads the chanspec when the control channel byte (offset 88) of a record is 0 (Linux brcmfmac `cfg80211.c` line 3412, `brcmf_inform_single_bss()`, read in source). The module takes the control channel from the record's chanspec when that byte is 0 and refuses the record only when the chanspec does not decode either (`driver/cywfm_wlscan.c` `cywfmWlEscan()`, host-tested).
+  Such a BSS has no HT elements, and the control channel byte (offset 88) of its record is 0. The module takes the control channel from the record's chanspec when that byte is 0 and refuses the record only when the chanspec does not decode either (`driver/cywfm_wlscan.c` `cywfmWlEscan()`, host-tested).
 
   Measured on a build of that change: TKIP only, WEP-40 open and mixed TKIP were listed 3 of 3 each, `scan_refused` +0. The first release with that change was loaded on no board.
 
@@ -702,7 +703,7 @@ Security and keys:
 - The security in `BSS started` is `open`, `WEP`, `WPA-PSK`, `WPA2-PSK` or `WPA/WPA2-PSK` (both elements; `F_WPA1` without a WPA element runs as `WPA2-PSK`).
 - The group keys sent again after a start log `ap: group key N (AES-CCM|TKIP), B bytes: errno E` (TKIP, 32 bytes with both MIC keys).
 - WPA-PSK with TKIP only started a BSS in the runs (group key 1 with errno 0, 8 group rekeys) but no client joined and no scan showed its beacon. The mixed mode with different lists failed at message 3 of 4 and is refused at the start.
-- A Michael failure (event `MIC_ERROR` in both roles, compiled, never run) is one line `wlanN: MIC error (Michael), <group|pairwise> key, from <address>, flags 0x..: reported to net80211`. It goes to `hostapd` or `wpa_supplicant` as `RTM_IEEE80211_MICHAEL`, which run the countermeasures. Without a TKIP group key on the vap it ends `no TKIP key, not reported`. There is no counter of the module's: net80211 counts the reported ones in `is_rx_tkipmic`.
+- A Michael failure (event `MIC_ERROR` in both roles; no failure has been produced on a board) is one line `wlanN: MIC error (Michael), <group|pairwise> key, from <address>, flags 0x..: reported to net80211`. It goes to `hostapd` or `wpa_supplicant` as `RTM_IEEE80211_MICHAEL`, which run the countermeasures. Without a TKIP group key on the vap it ends `no TKIP key, not reported`. There is no counter of the module's: net80211 counts the reported ones in `is_rx_tkipmic`.
 
 ### Second interface
 

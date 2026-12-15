@@ -342,7 +342,7 @@ The module built on the Pi 4 (15.1, 0 warnings), four detached passes, each a fr
 The layouts written, with natural alignment and no packing; apart from the length of `auth_status` (below) they are unverified:
 
 - `auth_status`, 60 bytes: flags (16 bits; 1 start, 2 abort, 3 fail, 4 success), peer address (6), SSID length (32 bits, at offset 8), SSID (32), PMKID (16).
-- `mgmt_frame`, 32 bytes and the body: version (32 bits, 0), dwell time in ms (32 bits), body length (16 bits), frame control (16 bits), channel (16 bits), destination (6), BSSID (6), 2 bytes of padding, packet id (32 bits, at offset 28), then the frame body without its 24-byte header. The name goes without a `bsscfg:` prefix.
+- `mgmt_frame`, 32 bytes and the body: version (32 bits, 0), dwell time in ms (32 bits), body length (32 bits), frame control (16 bits), channel (16 bits), destination (6), BSSID (6), 2 bytes of padding, packet id (16 bits, at offset 30; `driver/cywfm_wlsae.h`), then the frame body without its 24-byte header. The name goes without a `bsscfg:` prefix.
 
 | Pass | Radio | Written | Answer |
 | --- | --- | --- | --- |
@@ -392,7 +392,7 @@ Pi 4, 15.1, `mmcbr`. Each try is a fresh load, a state, the write and 6 s of wai
 
 | | SAE in the firmware | SAE in `wpa_supplicant`, frames through the driver |
 | --- | --- | --- |
-| firmware | `sae` capability, the firmware supplicant (`sup_wpa` 1), `sae_password` (16-bit length, 128 bytes), `wpa_auth` `0x40000`, `mfp` 2 | `sae_ext` capability; events 187 (request to authenticate), 188 (an authentication frame from the access point), 189 and 190 (transmit status), enabled through `event_msgs_ext` because the 144-bit `event_msgs` mask the module sets ends at event 143; frames sent with `mgmt_frame`; the result with `auth_status` (flags, peer, SSID, PMKID); `extsae_pwe` for hash-to-element; `wpa_auth` `0x40000`, `mfp` 2 |
+| firmware | `sae` capability, the firmware supplicant (`sup_wpa` 1), `sae_password` (16-bit length, 128 bytes), `wpa_auth` `0x40000`, `mfp` 2 (all **[U]**: no source read here gives these values; probe P3 of [wpa3-sae-plan.md](wpa3-sae-plan.md) writes `wpa_auth`) | `sae_ext` capability; events 187 (request to authenticate), 188 (an authentication frame from the access point), 189 and 190 (transmit status), enabled through `event_msgs_ext` because the 144-bit `event_msgs` mask the module sets ends at event 143; frames sent with `mgmt_frame`; the result with `auth_status` (flags, peer, SSID, PMKID); `extsae_pwe` for hash-to-element; `wpa_auth` `0x40000`, `mfp` 2 |
 | this firmware | not offered (above) | Pi 4: `extauth_enable` answers on the chip and `auth_status` takes a 60-byte write; `mgmt_frame` halts the firmware outside an external authentication. Zero 2 W: not offered (`mgmt_frame`, `auth_status`, `extsae_pwe`, `extauth_enable` unsupported, `event_msgs_ext` refused) |
 | driver | pass the password, set the variables, report the result | the four events, a transmit path for authentication frames, the status back to the firmware; 802.11w as below |
 | `wpa_supplicant` | built with SAE; the driver must declare SAE offload (`WPA_DRIVER_FLAGS2_SAE_OFFLOAD_STA`) and receive the password with the association | built with SAE; the driver must declare SAE (`WPA_DRIVER_FLAGS_SAE`), deliver `EVENT_EXTERNAL_AUTH` and received frames, transmit frames and take the external authentication status |

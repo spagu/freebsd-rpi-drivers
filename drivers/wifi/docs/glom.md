@@ -109,7 +109,7 @@ The bound of 16 frames per poll counts an aggregate once. An aggregate of 32 sub
 
 ## 4. Transmit aggregation (reconnaissance; only block mode on function 2 is written)
 
-The FreeBSD 15.1 source was read with `grep` and `sed` only (**[F]**). The board facts are read-only `hw.cywfm.fw_get` answers (Pi 4, Zero 2 W). Numbers marked **[C]** are computed from the assumptions in 4.4, not measured. Names are the chip's view: `bus:rxglom` is what the chip accepts from the host.
+The FreeBSD 15.1 source was read with `grep` and `sed` only (**[F]**). The board facts are read-only `hw.cywfm.fw_get` answers (Pi 4, Zero 2 W) and the block-mode runs of 4.7. Numbers marked **[C]** are computed from the assumptions in 4.4, not measured. Names are the chip's view: `bus:rxglom` is what the chip accepts from the host.
 
 ### Decision
 
@@ -141,7 +141,7 @@ No source here describes the format the chip expects in a chain from the host, s
 | Question | Answer | Where **[F]** |
 | --- | --- | --- |
 | Block size and count, classic stack | The controller gets block size `min(len, 512)` and count `howmany(len, 512)`. The branch that honours `block_size` and `block_count` is under `#ifdef MMCCAM` (15.1: the flag test is on line 1999) | `dev/sdhci/sdhci.c:2010-2011,2014-2015`, `1998-1999` |
-| Multi-block CMD53 through `MMCBR_REQUEST` on GENERIC | Yes. A request with `len` = N x 512 and a CMD53 argument with block mode and count N becomes a multi-block transfer: the mode register gets block count enable and multi-block when `len` exceeds 512; no auto stop, because `block_count` is 0 and the request has no stop command. The module builds such an argument in `cywfmCmd53Arg()` (`driver/cywfm_sdio.c:60-77`) but never sent one on the wire: **[U]** | `dev/sdhci/sdhci.c:1730-1742` |
+| Multi-block CMD53 through `MMCBR_REQUEST` on GENERIC | Yes. A request with `len` = N x 512 and a CMD53 argument with block mode and count N becomes a multi-block transfer: the mode register gets block count enable and multi-block when `len` exceeds 512; no auto stop, because `block_count` is 0 and the request has no stop command. The module builds such an argument in `cywfmCmd53Arg()` (`driver/cywfm_sdio.c:60-77`) and sends it with `hw.cywfm.f2_block` 1 (4.7): the Pi 4 and the Zero 2 W ran it **[R]** | `dev/sdhci/sdhci.c:1730-1742` |
 | Largest transfer | The count register is 16 bit (`SDHCI_BLOCK_COUNT`); the host reports 65535 for `MMCBR_IVAR_MAX_DATA` (unit not checked **[U]**); the CMD53 count field has 9 bits, so 511 blocks = 261 632 bytes per request (the module's `CMD53_MAX_BLOCKS`; `sdiob` asserts the same) | `dev/sdhci/sdhci.h:115`, `sdhci.c:2501-2511`, `dev/sdio/sdiob.c:258,394`, `driver/cywfm_sdio.c:23` |
 | DMA of `sdhci_bcm` (Pi 4, Zero 2 W) | The DMA engine is started per segment of at most 512 bytes (`BCM_DMA_MAXSIZE` = 1 x `BCM_SDHCI_BUFFER_SIZE`); the next segment starts from the DMA interrupt; less than 512 bytes left goes to PIO. A chain of N blocks is N DMA starts and N DMA interrupts inside one request: the command, the response and the thread wake-up are saved, the interrupt per block is not | `arm/broadcom/bcm2835/bcm2835_sdhci.c:69-80,667-717,725-748,779` |
 | Function 2 at 512 bytes | The module sets 512 in the download stage and runs every transfer in it (`driver/cywfm_download.c:312`, `driver/cywfm_chip.h:98`); a 512-byte byte-mode write passes only when the block size is at least 512 (findings.md section 5) **[R]** | |
