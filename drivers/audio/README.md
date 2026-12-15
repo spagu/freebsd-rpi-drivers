@@ -24,7 +24,7 @@ The in-tree VCHIQ code was written for 32-bit arm and does not build on arm64. T
 
 With them both modules build with `-Werror` for arm64 and armv7 and play sound on the Pi 4 and the Pi 3 B. On both boards `bcm2835_audio` passes 20 of 20 unload and load cycles and 5 of 5 unloads during playback, and `vchiq` refuses all 6 unload attempts. The bulk transfers of 0004 are not used by the audio driver; `tools/bulk-test` exercises them, and its quick, full and abort profiles pass on the Pi 4, the Pi 3 B, the Zero 2 W and the Pi 2 B. The Pi 4 firmware reads page entries in its own form (page number shifted left by 8, no window bits), which the driver writes for `brcm,bcm2711-vchiq`. Every run with its counts is in [docs/test-matrix.md](docs/test-matrix.md); how the Pi 4 form was found is in [docs/background.md](docs/background.md).
 
-On the Pi 2 B the armv7 GENERIC kernel already contains both drivers, so the modules cannot replace them. That kernel's `bcm2835_audio` cuts tones short with `EAGAIN` (issue #3): the doorbell to the VideoCore needs a barrier that patch 0001 adds. With a kernel built with the patches the jack plays every tone.
+On the Pi 2 B the armv7 GENERIC kernel already contains both drivers, so the modules cannot replace them. That kernel's `bcm2835_audio` cuts tones short with `EAGAIN` (issue #3): the doorbell to the VideoCore needs a barrier that patch 0001 adds. With a kernel built with the patches the jack plays every tone. When a tone fails on a kernel without them, `tools/play-test.sh` says so.
 
 | Board | Sound outputs | With these modules |
 | --- | --- | --- |

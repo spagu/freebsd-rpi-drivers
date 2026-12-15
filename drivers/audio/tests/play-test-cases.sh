@@ -43,7 +43,17 @@ case_melody_fails() {
 	echo 1 > "$STUB_DIR/melody.rc"
 	run
 	[ $rc -eq 1 ] && grep -q "melody exited with status 1" "$work/out" &&
-		grep -q "callbacks +529" "$work/out"
+		grep -q "callbacks +529" "$work/out" && ! grep -q "issue #3" "$work/out"
+}
+
+# A failure on a kernel whose vchiq has no hw.vchiq sysctls names issue #3;
+# with the patched vchiq (case_melody_fails) the hint is not printed.
+case_melody_fails_unpatched_kernel() {
+	setup
+	echo 1 > "$STUB_DIR/melody.rc"
+	touch "$STUB_DIR/missing.bulk_debug"
+	run
+	[ $rc -eq 1 ] && grep -q "issue #3" "$work/out"
 }
 
 case_melody_fails_without_growth() {

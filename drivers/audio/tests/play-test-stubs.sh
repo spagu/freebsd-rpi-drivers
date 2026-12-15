@@ -46,6 +46,8 @@ setup() {
 	echo 530 > "$STUB_DIR/grow.submitted"
 	echo 529 > "$STUB_DIR/grow.retrieved"
 	echo 0 > "$STUB_DIR/melody.rc"
+	echo 0 > "$STUB_DIR/base.bulk_debug"
+	echo 0 > "$STUB_DIR/grow.bulk_debug"
 }
 
 # run ARGS...: runs the script with the stubs; output in $work/out, status in $rc.

@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 - 1.0.0 modules loaded at boot on the Pi 3 B, Pi 4 and Zero 2 W (`vchiq`, `bcm2835_audio`: `boot-check.sh` 7 of 7) and by hand on the Pi 2 B, where the armv7 kernel already has `vchiq` and `bcm2835_audio` built in; `bcm2835_i2s` and `bcm2835_pwmaudio` load and unload on the Pi 2 B, Pi 3 B and Zero 2 W (`bcm2835_pwmaudio` does not attach on the Zero 2 W: the jack pins of that board are not known).
 
 ### Changed
+- `tools/play-test.sh` (and the tone step of `tools/boot-check.sh -p`) names issue #3 when `melody` fails on a kernel whose `vchiq` has none of the patches, such as the stock armv7 kernel of the Pi 2 B. There the VideoCore can miss the doorbell of a queued write and stop taking samples, and the blocking `write` returns `EAGAIN` after `hw.snd.timeout` seconds. Measured again on the Pi 2 B with 15.2-RELEASE: 9 of 32 tones played to the end (`docs/background.md`).
 - `tools/prepare-src.sh` refuses a FreeBSD 16 (main) tree with a message: main has its own 64-bit VCHIQ, which the patches do not apply to (`docs/upstream.md`).
 
 ### Fixed

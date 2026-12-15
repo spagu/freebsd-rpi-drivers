@@ -23,6 +23,12 @@
 # Environment: SYSCTL (default sysctl) and MELODY (default melody next to
 # this script) can be replaced, e.g. by stubs in host tests.
 #
+# When melody fails and hw.vchiq.bulk_debug cannot be read, the kernel runs
+# the vchiq code of the FreeBSD tree without patches/ (the stock armv7
+# kernel of the Pi 2 B); the script then names issue #3, where the VideoCore
+# misses the doorbell of a queued write and stops taking samples until the
+# write times out with EAGAIN after hw.snd.timeout seconds.
+#
 # Exit status: 0 ok, 1 melody failed, 2 callbacks did not grow,
 # 64 bad arguments, 69 counters could not be read or melody is missing.
 
@@ -121,6 +127,8 @@ echo "callbacks +$callbacks, underruns +$underruns, last stream: submitted $afte
 
 if [ $rc -ne 0 ]; then
 	echo "play-test: FAIL melody exited with status $rc" >&2
+	$sysctl -n hw.vchiq.bulk_debug >/dev/null 2>&1 ||
+		echo "play-test: the kernel's vchiq has none of patches/; it can miss the doorbell to the VideoCore and stall a stream (issue #3): boot a kernel built with the patches" >&2
 	exit 1
 fi
 if [ $callbacks -le 0 ]; then

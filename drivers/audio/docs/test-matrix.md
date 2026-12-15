@@ -12,7 +12,7 @@ The host tests (`make test`) pass in full, among them `bulk-test-test.sh` 91 of 
 | --- | --- | --- | --- | --- | --- | --- |
 | Both modules build with `-Werror` | yes (`SYSDIR` must be the 15.1 tree) | yes | yes | in the kernel | yes (armv7) | `make all SYSDIR=/usr/src/sys` |
 | `pcm0: <VCHIQ audio> on vchiq0` | yes | yes | yes | yes | yes | `cat /dev/sndstat` |
-| 3 s tones play to the end | pass (callbacks +329, underruns 0) | pass (callbacks +329, underruns 0) | not run (no jack) | 27 of 45 right after a boot, 30 of 45 after seven minutes, the rest `EAGAIN` | 8 of 8 right after a boot (two boots), 45 of 45 with the jack set (four formats at five rates, tune, volume, 20 open and close) | `tools/melody tone 440 3`, `tools/play-test.sh -o jack` |
+| 3 s tones play to the end | pass (callbacks +329, underruns 0) | pass (callbacks +329, underruns 0) | not run (no jack) | 27 of 45 right after a boot, 30 of 45 after seven minutes, 9 of 32 in a later boot, the rest `EAGAIN` | 8 of 8 right after a boot (two boots), 45 of 45 with the jack set (four formats at five rates, tune, volume, 20 open and close) | `tools/melody tone 440 3`, `tools/play-test.sh -o jack` |
 | Heard on the 3.5 mm jack | melody heard | tone and tune heard | no jack | tone and tune heard (owner, 17 minutes after a boot) | not run | `tools/play-test.sh -l` |
 | HDMI (`dest=2`) | not run | not run | counters pass (callbacks +329, underruns 0), not listened to | 1 of 8 tones (the rest `EAGAIN`), as the jack in the same run | 8 of 8 tones, callbacks +331, underruns 0, not listened to | `sysctl dev.pcm.0.dest=2`, `tools/play-test.sh -o hdmi` |
 | `vchiq` refuses to unload | 6 of 6 | 6 of 6 | 6 of 6 | in the kernel | in the kernel | `tools/cycle-test.sh refuse` |
