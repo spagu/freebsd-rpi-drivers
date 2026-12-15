@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Tested
+- 1.0.0 modules loaded at boot on the Pi 3 B, Pi 4 and Zero 2 W (`vchiq`, `bcm2835_audio`: `boot-check.sh` 7 of 7) and by hand on the Pi 2 B, where the armv7 kernel already has `vchiq` and `bcm2835_audio` built in; `bcm2835_i2s` and `bcm2835_pwmaudio` load and unload on the Pi 2 B, Pi 3 B and Zero 2 W (`bcm2835_pwmaudio` does not attach on the Zero 2 W: the jack pins of that board are not known).
+
 ### Changed
 - `tools/prepare-src.sh` refuses a FreeBSD 16 (main) tree with a message: main has its own 64-bit VCHIQ, which the patches do not apply to (`docs/upstream.md`).
 

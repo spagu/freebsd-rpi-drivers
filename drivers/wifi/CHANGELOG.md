@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Tested
+- 1.0.0 loaded at boot on the Pi 3 B, Zero 2 W, Pi 4 and Pi 5 and reloaded by hand. The chip's own address stays on the Pi 3 B, Zero 2 W and Pi 4 (`hw.cywfm.mac_source` `chip`); the Pi 5 takes the board address and a new lease. One unload on the Pi 3 B ended in a kernel panic (`docs/boards.md`).
+- Pi 4: the NVRAM default address did not come up in 28 loads with `hw.cywfm.monitor` 1 (`docs/mac-address.md`).
+
 ### Changed
 - **The documents no longer use Linux as a source.** About 200 facts in 14 files of `docs/` were marked as read in the Linux driver. Each one now cites another source (OpenBSD, the vendor's host driver header, the FreeBSD tree, or this driver's code together with a run on a board), is marked unverified with the check that settles it, or is gone when nothing in the module depends on it. Linux function and file names went with them, and two comments in `driver/cywfm_glomrx.c`. No code change.
 

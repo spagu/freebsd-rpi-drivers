@@ -568,6 +568,13 @@ With `hw.cywfm.debug` 1 the per-command debug lines (one per CMD52 or CMD53) are
 
 The summary line appeared once per load with debug 1 on the Zero 2 W and the Pi 4 and not with debug 0. The download with debug 0 is unchanged on the Zero 2 W (234 ms). Builds: Zero 2 W 0 warnings; Pi 4 `mmcbr` and `sdiob` 0 warnings (`sdiob` compiled only).
 
+### All boards: the 1.0.0 module
+
+The release module (`hw.cywfm.version` 1.0.0, SHA-256 `3b546a12...`) on FreeBSD 15.1-RELEASE-p7 and -p8, GENERIC, started at boot from `/boot/modules` on the Pi 3 Model B, Zero 2 W, Pi 4 and Pi 5. Every board joined its network.
+
+- **Reload.** Pi 3 B 10 unload and load cycles with the network, Zero 2 W 3 of 3, Pi 4 28 with `hw.cywfm.monitor` 1, Pi 5 3 of 3. One unload on the Pi 3 B ended in a kernel panic, a fatal data abort after the radio went down (`radio down`, `multicast filter: 0 groups`), 1 of 10; the board restarted and came back with the module loaded. The panic message and trace were not kept, so the cause is open.
+- **Address.** Pi 3 B, Zero 2 W and Pi 4 keep the chip's own address (`hw.cywfm.mac_source` `chip`); the Pi 5 takes the board address ([mac-address.md](mac-address.md)).
+
 ## Reporting a run on another board
 
 Read the warning in the [README](../README.md) first: load the module only on a machine you can reach physically and whose uptime does not matter. On a board without a profile, start with the report of `tools/board-report.sh` (section above) and put it into an issue (template "Board report") or into the description of a pull request that adds the profile.

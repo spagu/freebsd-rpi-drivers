@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tested
+
+- 1.0.0 `rp1fan.ko` unloaded and loaded again on the Pi 5: fan at full speed after the unload, sensor read again after the load.
+
 ### Removed
 
 - `patches/` with fixes for another project's fan modules. They are out of scope for this repository.

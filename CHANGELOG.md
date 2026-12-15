@@ -4,6 +4,10 @@ Changes to the repository as a whole. Each driver has its own changelog in its d
 
 ## [Unreleased]
 
+### Tested
+
+- The 1.0.0 modules of every driver loaded on the Pi 2 B, Pi 3 B, Zero 2 W, Pi 4 and Pi 5 (results in each driver's changelog).
+
 ### Added
 
 - Sponsor links: `.github/FUNDING.yml` and a Support section in the README.

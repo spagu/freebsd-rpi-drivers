@@ -22,7 +22,15 @@ Measured on the Pi 5 (FreeBSD 15.1-RELEASE-p7, version 1.0.0 with this change):
 - `hw.cywfm.board_mac=0`: 9 of 9 loads kept the NVRAM default.
 - 8 loads with the default and 8 with the board address, alternating: all 16 joined. Of 30 pings to the router at least 27 came back on every 2.4 GHz join with either address. On the 5 GHz joins (2 with the default, 3 with the board address, signal about -80 dBm) between 9 and 29 came back.
 
-Not run on the Pi 4, Pi 3 Model B and Zero 2 W. There the chip normally reports its own address, so the module leaves it alone.
+Measured with the 1.0.0 module (the release build, SHA-256 `3b546a12...`, FreeBSD 15.1) on the boards whose chip reports its own address:
+
+| Board | Loads | `hw.cywfm.mac_source` | Address |
+| --- | --- | --- | --- |
+| Pi 3 Model B | 1 at boot, 9 by hand | `chip` every time | the chip's own, `b8:27:eb:...`, unchanged from the old module |
+| Zero 2 W | 1 at boot, 3 by hand | `chip` every time | the chip's own, `d8:3a:dd:...`, unchanged |
+| Pi 4 | 1 at boot, 28 with `hw.cywfm.monitor=1` | `chip` every time | the chip's own, `dc:a6:32:...`, next to the address of `genet0` |
+
+Every load joined the network and answered the router. On the Pi 5 the module takes the board address and the board gets a new DHCP lease (3 of 3 loads: source `board`, new address, new lease); `hw.cywfm.board_mac=0` brings the old address and lease back (1 of 1).
 
 ## What the firmware reports
 
@@ -31,7 +39,7 @@ Not run on the Pi 4, Pi 3 Model B and Zero 2 W. There the chip normally reports 
 - The Pi 4 normally comes up with its own address, next to that of `genet0` ([hardware.md](hardware.md), line 69): `perm_etheraddr` and `cur_etheraddr` both read it, and it is not the NVRAM default (measured, 20 of 20 loads with the network).
 - The Pi 4 reported the NVRAM default in two kinds of runs (measured). Once on 21 loads in a row: the first load after about 20 hours of uptime, 20 reload cycles, then the boot copy of the module. And in each of three series of loads with `hw.cywfm.monitor=1`, at load 2, 3 and 8 of the series; the 20 loads with the network had none. In that state `perm_etheraddr` reads the NVRAM default too, so the firmware did not find its own address at all, and the chip state registers read as usual (`sleepcsr` 0x3, `clkcsr` 0xd2, CPU not in reset). Two more unload and load cycles did not clear it, nor did a load with `keep_power=1` and `unload_reset=2`. A board restart did, 3 of 3, and the own address stayed on later reloads of the same module. That monitor loads cause it is not shown: 3 of 3 series against 0 of 20 is an inference, and one monitor session of `tools/rf-survey.sh` was followed by a load with the own address.
 - With both boards on the default, the access point dropped one of them (deauthentication, reason 7) and DHCP gave the Pi 4 the Pi 5's lease (measured, once, in the stretch of 21 loads). While the default was in use in the monitor series no network was started on the Pi 4, so no collision happened there.
-- Pi 3 Model B and Zero 2 W: no problem seen, not measured either way.
+- Pi 3 Model B and Zero 2 W: the chip reports its own address on every load (measured, above).
 
 The NVRAM line is the same everywhere and those modules wrote no address, so the Pi 4's own address comes from inside the chip, and the firmware prefers it to NVRAM `macaddr` (inferred from the above). Which store holds it (OTP or other) and the firmware's order are in no vendor document found (unverified).
 
@@ -75,6 +83,5 @@ Measured on the Pi 5 with module 0.22.21-t98, one run:
 
 - Pi 4: the access point with a client, and the Pi 4 alone as a 2.4 GHz station of the Pi 5's access point, with the address of each board known.
 - Pi 4: `chip_state` (PMU `res_state`) and an OTP read in the good and in the default state, and whether a monitor load brings the default on at all (a series of plain loads against a series with `hw.cywfm.monitor=1`).
-- Pi 3 B and Zero 2 W: `hw.cywfm.mac` against the NVRAM default.
 - Pi 5 under UEFI: SMBIOS carries a 16-character system serial, equal to the planar serial, and a system UUID (measured, `kenv`). Whether the serial is the board's own and whether ACPI carries an address is not checked.
-- Pi 4: a load in the default state with this version, to see the board address taken there.
+- Pi 4: a load in the default state with this version, to see the board address taken there. The default state did not come up in 28 loads with `hw.cywfm.monitor=1` (12 without capture, 16 with a 6 s radiotap capture on channel 11, 48 to 83 frames each); it stays unreproduced with this module.

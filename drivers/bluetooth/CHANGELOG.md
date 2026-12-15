@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Tested
+- 1.0.0 `ng_h4`, `rpibtaux` and `rpi5bt` loaded on the Pi 3 B, Pi 4 and Pi 5 with the radio: `service rpibt` start, `stack-test.sh` 7 of 7 on each. On the Zero 2 W `ng_h4` loads and `rpibtaux` loads and unloads; the radio route there was not started.
+
 ## [1.0.0] - 2026-12-14
 
 The driver moved to the shared version of the repository (`VERSION` at the top, `1.0.0`, from `0.1.0`). `ng_h4.ko` and the other modules carry it as `rpi-drivers-version=1.0.0`; the unused `NG_H4_VERSION` is gone.
