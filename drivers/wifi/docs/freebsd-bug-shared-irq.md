@@ -133,4 +133,4 @@ Tested on a stock 15.0-RELEASE-p13 GENERIC kernel with the reproducer,
   been run yet.
 ```
 
-The patch is one `git format-patch` commit against `main` that changes `bcm_sdhci_read_4()` as described above; it is not filed yet. Background and the measured runs: [hardware.md](hardware.md), Finding 4.
+The patch is one `git format-patch` commit against `main` that changes `bcm_sdhci_read_4()` as described above; it is filed as [PR 302017](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=302017). Background and the measured runs: [hardware.md](hardware.md), Finding 4.

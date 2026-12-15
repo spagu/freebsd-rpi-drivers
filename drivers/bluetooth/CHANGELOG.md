@@ -6,10 +6,13 @@ All notable changes to this project will be documented in this file.
 
 ### Tested
 - 1.0.0 `ng_h4`, `rpibtaux` and `rpi5bt` loaded on the Zero 2 W, Pi 3 B, Pi 4 and Pi 5 with the radio: `service rpibt` start, `stack-test.sh` 7 of 7 on the Pi 3 B, Pi 4 and Pi 5. On the Zero 2 W (`rpibt-miniuart` overlay, `core_freq=250`, `rpibtaux` mode 2) the stack starts at boot and `stack-test.sh -I` passes 8 of 8 (`read_bd_addr` 10 of 10, stop and start 10 of 10, inquiry 2 devices); Wi-Fi stays associated.
+- Zero 2 W, 2026-12-15 (1.0.0, FreeBSD 15.1-RELEASE-p8): `radio-test.sh -n 10` 10 of 10, `link-test.sh -P` to a Pi 3 B 8 of 8; with `rpibt_flow="YES"` `stack-test.sh -I` 8 of 8 and `link-test.sh -P` 7 of 8. `rpibt_rx_quiet="YES"` does not go with `rpibt_flow="YES"` (`docs/testing.md` 2q).
+- `make tools` on the Zero 2 W and `tools/drivers.sh -k build all` on the Pi 3 B build on FreeBSD 15.1; not built against main.
 
 ### Changed
+- `docs/testing.md` 4a says that `stack-test.sh` refuses to run under `timeout(1)` and why.
 - **The patch files moved to the repository's top-level `firmware/broadcom/`**, with one `LICENCE.cypress` and one README shared with Wi-Fi. `make firmware`, `make install` and `tools/fetch-firmware.sh` take them from there; installed, they stay in `/usr/local/share/rpibt/firmware`.
-- **`patches/` keeps only `uart_dev_mu.diff`**, which `rpibtmu` is built with. The `hccontrol` LE fixes are filed as [PR 301955](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301955) and [PR 301956](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301956); the RFCOMM credit fix is not filed yet and `docs/testing.md` describes it in words.
+- **`patches/` keeps only `uart_dev_mu.diff`**, which `rpibtmu` is built with. The `hccontrol` LE fixes are filed as [PR 301955](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301955) and [PR 301956](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301956); the RFCOMM credit fix is filed as [PR 302016](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=302016) and `docs/testing.md` describes it in words.
 - README: the base packages `FreeBSD-bluetooth` and `FreeBSD-bluetooth-lib` run the stack and `FreeBSD-bluetooth-dev` is only for building; names `rpi5bt`, `make module-pi5` and `rpibtatt`; says that `tools/fetch-firmware.sh` needs the whole repository, not only `drivers/bluetooth`.
 - `tools/firmware.list`: the comment of `BCM43430B0` no longer calls it the Zero 2 W's patch; the Zero 2 W takes A1 (`docs/chip.md`).
 

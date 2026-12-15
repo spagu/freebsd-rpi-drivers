@@ -321,7 +321,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   `name+<hex>/x` is the input form below with the `/x` allowed and ignored.
 
-- `fw_get=<name>+<hex bytes>`: Up to 64 bytes go after the name and its NUL, and the whole answer goes to the log in hex as with `/x`. `sta_info+` followed by a station's address as 12 hex digits reads that station's record (layout in [hostap-firmware.md](hostap-firmware.md), section 5). Not run on a chip yet.
+- `fw_get=<name>+<hex bytes>`: Up to 64 bytes go after the name and its NUL, and the whole answer goes to the log in hex as with `/x`. `sta_info+` followed by a station's address as 12 hex digits reads that station's record (layout in [hostap-firmware.md](hostap-firmware.md), section 5). Read on the Pi 4: version 4, length 200.
 
 - `fw_get=<form>@<n>`: A variable is read or written for bsscfg `n` with the `bsscfg:` prefix (name, NUL, `n` as 32 bits, then input or value), `@0` too, so that `ssid@0` can be compared with `ssid`. The command goes on interface 0. A command number goes to firmware interface `n` instead, still only the get commands below.
 
