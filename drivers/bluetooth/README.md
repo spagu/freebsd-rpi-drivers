@@ -17,7 +17,7 @@
 
 <p align="center"><sub>The goal, not the state: AI-assisted work in progress; the Zero 2 W, Pi 3 B, Pi 4 and Pi 5 run.</sub></p>
 
-The Wi-Fi chip on the Raspberry Pi 4 Model B, Pi 5 Model B and Pi Zero 2 W has a Bluetooth radio in the same package, on a UART. FreeBSD 15.1 has the upper Bluetooth layers (`ng_hci(4)` and above) but no HCI transport over a UART, no loader for the radio's patch file and no control of its power line. This repository adds them as a loadable module for stock GENERIC and four small programs: no kernel rebuild.
+The Wi-Fi chip on the Raspberry Pi 4 Model B, Pi 5 Model B and Pi Zero 2 W has a Bluetooth radio in the same package, on a UART. FreeBSD 15.1 has the upper Bluetooth layers (`ng_hci(4)` and above) but no HCI transport over a UART, no loader for the radio's patch file and no control of its power line. This repository adds them as a loadable module for stock GENERIC and a few small programs: no kernel rebuild.
 
 ```
 tty  <->  ng_tty(4)  <->  ng_h4 (new)  <->  ng_hci(4)  <->  ng_l2cap(4), sockets, hccontrol(8)
@@ -42,11 +42,12 @@ The Wi-Fi radio of the same chips is driven by `cywfm`, a separate module in a s
 
 ## Quick start
 
-On a FreeBSD 15.1 arm64 board with `/usr/src/sys`. On a pkgbase image the base Bluetooth tools (`hccontrol`, `l2ping`, `sdpd`, `hcsecd`, `libbluetooth`) are not installed: enable the `FreeBSD-base` repository and `pkg install FreeBSD-bluetooth FreeBSD-bluetooth-lib FreeBSD-bluetooth-dev` first.
+On a FreeBSD 15.1 arm64 board with `/usr/src/sys`. On a pkgbase image the base Bluetooth tools (`hccontrol`, `l2ping`, `sdpd`, `hcsecd`, `libbluetooth`) are not installed: enable the `FreeBSD-base` repository and `pkg install FreeBSD-bluetooth FreeBSD-bluetooth-lib` to run the stack; building the programs also needs `FreeBSD-bluetooth-dev`.
 
 ```sh
 make                      # help
-make module tools         # ng_h4.ko and the four programs
+make module tools         # ng_h4.ko and the programs
+make module-pi5           # Pi 5 only: rpi5bt.ko, with install-pi5
 make install              # as root: module, programs, rc script, patch files, man pages
 ```
 
@@ -100,10 +101,10 @@ A monorepo.
 
 | Directory | Contents |
 | --- | --- |
-| `driver/` | modules `ng_h4` and `rpibtaux`, the pure H4 framer; `rpibtmu`, the mini UART driver with `patches/uart_dev_mu.diff` (receiver off until open, divisor, transmit idle on an empty FIFO, RTS/CTS flow control) for testing that patch on GENERIC ([rpibtmu(4)](man/rpibtmu.4)); `rpibtuart`, a read-only probe of the PL011 and its firmware power state ([rpibtuart(4)](man/rpibtuart.4)) |
+| `driver/` | modules `ng_h4` and `rpibtaux`, the pure H4 framer; `rpi5bt`, the Pi 5 UART on an ACPI boot ([rpi5bt(4)](man/rpi5bt.4)); `rpibtmu`, the mini UART driver with `patches/uart_dev_mu.diff` (receiver off until open, divisor, transmit idle on an empty FIFO, RTS/CTS flow control) for testing that patch on GENERIC ([rpibtmu(4)](man/rpibtmu.4)); `rpibtuart`, a read-only probe of the PL011 and its firmware power state ([rpibtuart(4)](man/rpibtuart.4)) |
 | `patches/` | `uart_dev_mu.diff`, the mini UART change `rpibtmu` is built with |
 | `lib/` | HCI, tty, patch loader code shared by the programs |
-| `tools/` | `rpibtpower`, `rpibtprobe`, `rpibtfw`, `rpibtattach`, `fetch-firmware.sh`, `firmware.list`, `radio-test.sh` (on-board test, [docs/testing.md](docs/testing.md)) |
+| `tools/` | `rpibtpower`, `rpibtprobe`, `rpibtfw`, `rpibtattach`, `rpibtatt` (ATT MTU exchange with a Low Energy device, [rpibtatt(8)](man/rpibtatt.8)), `fetch-firmware.sh`, `firmware.list`, `radio-test.sh` (on-board test, [docs/testing.md](docs/testing.md)) |
 | `rc.d/` | `rpibt`, the start script |
 | `tests/` | host tests, stub tests, shell tests |
 | `man/` | `ng_h4(4)`, `rpibtaux(4)`, `rpibtmu(4)`, `rpibtuart(4)`, `rpi5bt(4)`, `rpibt(8)`, `rpibtpower(8)`, `rpibtprobe(8)`, `rpibtfw(8)`, `rpibtattach(8)`, `rpibtatt(8)` |
