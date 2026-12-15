@@ -16,8 +16,7 @@
  * takes multi-block commands (CCCR card capability, SMB), cywfmF2Rw()
  * moves the whole 512-byte blocks of a transfer longer than one block
  * in one block-mode CMD53 of up to CYWFM_BLOCK_XFER_MAX bytes and the
- * rest in byte mode, the rule of the Linux SDIO core
- * (cywfmCmd53Next()).
+ * rest in byte mode (cywfmCmd53Next()).
  *
  * Why function 2 only: the controller driver of GENERIC, built without
  * MMCCAM, ignores the block size of a request and programs blocks of

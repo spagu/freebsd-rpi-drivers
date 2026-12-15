@@ -53,7 +53,8 @@
 #define	CYWFM_CC_RES_STATE	0x60c	/* PMU resources up */
 #define	CYWFM_CC_RES_PENDING	0x610
 #define	CYWFM_SDIOD_CORECTL	0x000	/* SDIO core control */
-#define	CYWFM_WATCHDOG_TICKS	4	/* as brcmfmac's PCIe reset */
+/* [U]: the 4 ticks come from no source read; a reset that fails would show it. */
+#define	CYWFM_WATCHDOG_TICKS	4
 #define	CYWFM_WATCHDOG_WAIT_MS	100
 #define	CYWFM_STATE_WAITS	10	/* waits of 1/10 s for the poll thread */
 

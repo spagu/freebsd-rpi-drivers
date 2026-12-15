@@ -32,8 +32,8 @@
  *   ms (0: off), 8-9 length of the frame data, 10 id (0-3), then data.
  * No data: the firmware sends a null data frame.
  *
- * Layouts: Linux brcmfmac fwil_types.h and the public host driver
- * header whd_wlioctl.h; this code is written from that description.
+ * Layouts: the public host driver header whd_wlioctl.h; this code is
+ * written from that description.
  */
 
 #ifndef _CYWFM_WLOFL_H_
@@ -52,7 +52,9 @@
 #define	CYWFM_WL_ARP_OL_SNOOP		0x2
 #define	CYWFM_WL_ARP_OL_HOST_AUTO_REPLY	0x4
 #define	CYWFM_WL_ARP_OL_PEER_AUTO_REPLY	0x8
-/* The mode Linux sets for a station. */
+/*
+ * The mode set for a station [U]: the firmware's answer to arp_ol is the check.
+ */
 #define	CYWFM_WL_ARP_OL_STA	(CYWFM_WL_ARP_OL_AGENT |		\
 				    CYWFM_WL_ARP_OL_PEER_AUTO_REPLY)
 

@@ -14,8 +14,9 @@
  *   "bsscfg:" (7 bytes, no NUL), name, NUL, bsscfg index (32 bits,
  *   little endian), value
  *
- * sent with the get (262) or set (263) command.  Linux brcmfmac sends
- * the plain name for bsscfg 0 and the prefix for every other one; that
+ * sent with the get (262) or set (263) command.  The plain name is
+ * sent for bsscfg 0 and the prefix for every other one [U]: no source
+ * read says which the firmware needs, and fw_get compares the two; that
  * choice is the caller's (cywfm_ctlvar.c), cywfmWlIfVar() always writes
  * the prefix, so that hw.cywfm.fw_get can compare "name@0" with the
  * plain read.
@@ -33,10 +34,11 @@
  *              6 iftype, 7 wlc_index (8), 8 flags, 12 MAC, 18 BSSID,
  *              24 if_index (8)
  *
- * Linux sends len, fixed_len, wlc_index, BSSID and if_index as 0 (a
- * zeroed structure), and so does cywfmWlIfCreate().  The answer to a
- * request is the structure as the firmware left it; Linux does not use
- * it, the driver logs it (cywfmWlIfCreateAnswer()).  The version a
+ * len, fixed_len, wlc_index, BSSID and if_index go out as 0 (a zeroed
+ * structure) [U]: the layout is not in a vendor document read here, and
+ * probe B1 settles it.  The answer to a
+ * request is the structure as the firmware left it; the driver logs it
+ * (cywfmWlIfCreateAnswer()).  The version a
  * firmware takes is read with the same variable and a 32-bit input of
  * 0; the answer's first word is the version (cywfmWlIfCreateVer()).
  * Which version these firmwares take is unverified (probe B1).
@@ -47,14 +49,15 @@
  *
  * The address of the second interface (section 1.1): the primary's with
  * the locally administered bit set and byte 3 XORed with 0xa0, 0xc0 for
- * the next one, alternating (Linux brcmf_set_vif_sta_macaddr()).
+ * the next one, alternating.
  *
  * The map (section 3.1) ties the driver's interface entries ("slots",
  * 0 the primary) to the firmware's interface and bsscfg indexes, which
  * the IF event reports; events are routed by bsscfg, data by interface.
  *
- * The layouts are the ones Linux brcmfmac uses (fwil.c, fwil_types.h,
- * fweh.h, cfg80211.c); this code is written from that description.
+ * The layouts of the interface_create structures and the IF event are
+ * [U]: no source read here gives them, and probe B1 checks them on a
+ * board.
  * Event data come from a device: every length is checked before use.
  */
 

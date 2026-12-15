@@ -19,9 +19,9 @@
 #include "cywfm_monprobe.h"
 
 /*
- * Values the control sends: 0 off, 1 as the task names it, 3 as Linux
- * brcmf_net_mon_open() sends it (core.c).  What the bits mean is not
- * documented anywhere read.
+ * Values the control sends: 0 off, 1 as the task names it, 3 as a second
+ * value [U]: what the bits mean is not documented anywhere read; the
+ * check is a capture with each value (docs/monitor-mode.md).
  */
 bool
 cywfmMonValueOk(int val)

@@ -6,8 +6,9 @@
 
 /*
  * Host-side tests for driver/cywfm_wlif.c and driver/cywfm_wlifmap.c
- * (second firmware interface): the bsscfg prefix of per-BSS variables, the interface_create
- * structures (hand-built from the layout of Linux fwil_types.h), the IF
+ * (second firmware interface): the bsscfg prefix of per-BSS variables, the
+ * interface_create
+ * structures (hand-built from the layout in cywfm_wlif.h), the IF
  * event, the second address and the interface map.
  */
 
@@ -26,7 +27,7 @@ static int failures;
 	}								\
 } while (0)
 
-/* "bsscfg:" name NUL index value, as Linux brcmf_create_bsscfg(). */
+/* "bsscfg:" name NUL index value. */
 static void
 testVar(void)
 {
@@ -171,7 +172,7 @@ testCreateAnswer(void)
 	CHECK(cywfmWlIfCreateVer(buf, 3, &ver) == CYWFM_WLIF_SHORT);
 }
 
-/* IF event data as brcmfmac's struct brcmf_if_event. */
+/* IF event data, layout of cywfm_wlif.h. */
 static void
 testEvent(void)
 {

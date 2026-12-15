@@ -32,15 +32,15 @@
  * which chip is present.
  *
  * Chip number 0x4345 is two chips told apart by revision, as in OpenBSD
- * bwfm(4) and Linux brcmfmac: revision 9 is the CYW43456 (Raspberry Pi
+ * bwfm(4): revision 9 is the CYW43456 (Raspberry Pi
  * 400), every other revision the CYW43455.  They take different
  * firmware files.  The CYW43456 has not been run with this module; its
  * card ID is not known here, so it has no CIS entry.
  *
  * The RAM of the Cortex-R4 of both starts at backplane address
- * 0x198000, as in bwfm(4) and brcmfmac; its size is read from the core.
- * The firmware files carry the base names the Linux brcmfmac driver
- * uses, so files installed for Linux are found under the same names.
+ * 0x198000, as in bwfm(4); its size is read from the core.
+ * The firmware files carry the base names of the vendor's firmware
+ * packages (brcmfmac43455-sdio and so on).
  *
  * Chip number 43430 (0xa9a6, which is also its card ID) has an ARM
  * Cortex-M3 and a separate memory core; its RAM starts at backplane

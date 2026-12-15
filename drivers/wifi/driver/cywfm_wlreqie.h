@@ -29,9 +29,8 @@
  * "assoc_req_ies" holds the elements alone, from its first byte, and
  * the firmware fills the rest of the buffer asked for with zeros:
  * request length 133, elements 129 bytes (the access point received
- * 129 too), the RSN element at offset 36.  Linux brcmfmac passes the
- * request length on as the element length (brcmf_get_assoc_ies(),
- * cfg80211.c), 4 bytes too many; bcmdhd subtracts the fixed fields.
+ * 129 too), the RSN element at offset 36.  The element length is the
+ * request length minus the 4 fixed bytes.
  * Up to 0.22.3 the walk tried offset 4 first: inside the SSID, where
  * it parsed by chance to the end of the 4 zero bytes and found no
  * element.  Now the walk starts at 0 and the first element looked for

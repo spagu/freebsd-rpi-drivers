@@ -35,7 +35,7 @@
  *   checks a read; cywfmWlCountersDiff() lists the words that changed
  *   between two reads of the same version, with their offsets.
  *
- * The layouts are the ones OpenBSD bwfm(4) and Linux brcmfmac use;
+ * The layouts are the ones OpenBSD bwfm(4) uses;
  * this code is written from that description.  Answers come from a
  * device: every value is checked before use.
  */

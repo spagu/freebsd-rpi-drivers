@@ -113,8 +113,8 @@ struct cywfmWlApPlan {
  * WEP with bss->auth (open, shared, auto); WPA2-PSK when the RSN
  * element names group and pairwise CCMP, AKM PSK (00-0f-ac:2), no MFPC
  * or MFPR: wsec 4 (AES), wpa_auth 0x80, mfp 0, wme_bss_disable 0 when
- * the RSN capabilities have replay counter bits (2-3), else 1 (Linux
- * rule; wmeOffAlways: 1 always).
+ * the RSN capabilities have replay counter bits (2-3), else 1
+ * (wmeOffAlways: 1 always).
  * Never run: WPA-PSK (wpa1 alone) from the WPA element (vendor
  * 00:50:f2 type 1, version 1, AKM 00:50:f2:2, TKIP or CCMP): wpa_auth
  * 0x04, wsec the bits of its ciphers (TKIP 2, AES 4), no
@@ -141,8 +141,8 @@ enum cywfmWlResult cywfmWlApSecurity(const struct cywfmWlApBss *bss,
  * The ordered steps of a BSS start (firmware 2, security 1, 3): mpc 0,
  * arp_ol/arpoe/ndoe 0, SET_REGULATORY, SET_BCNPRD, SET_DTIMPRD (each
  * when given), DOWN, apsta 0, SET_INFRA 1, SET_AP 1, chanspec, UP, then
- * security (wme_bss_disable for WPA2, auth, wsec, mfp, wpa_auth: Linux
- * order; for WPA-PSK the same without wme_bss_disable, mfp a hard step
+ * security (wme_bss_disable for WPA2, auth, wsec, mfp, wpa_auth; for WPA-PSK
+ * the same without wme_bss_disable, mfp a hard step
  * as for WPA2, soft for open and WEP), OP_KEYS and SET_KEY_PRIMARY for
  * WEP, OP_KEYS for WPA and WPA2, the
  * 52-byte SET_SSID (count 0, BSSID zero or broadcast), closednet,
@@ -170,8 +170,8 @@ enum cywfmWlResult cywfmWlApConfigStop(const struct cywfmWlApSaved *saved,
  * cywfmWlApConfig() leaves out what acts on the whole radio or on the
  * station beside it (DOWN, apsta 0, SET_REGULATORY) and sends the
  * security as variables (auth, wsec, wpa_auth, mfp), marked bss like
- * OP_KEYS, as Linux brcmf_cfg80211_start_ap() does for an interface
- * other than 0 on a chip with mchan; every other step as for bsscfg 0.
+ * OP_KEYS, for an interface other than 0 [U]: the choice follows no
+ * source read; every other step as for bsscfg 0.
  * The plans of bsscfg 0 are unchanged, bss false in every step.
  */
 
@@ -179,7 +179,7 @@ enum cywfmWlResult cywfmWlApConfigStop(const struct cywfmWlApSaved *saved,
  * The stop of a second interface's BSS, every step soft: wait 400 ms,
  * the empty SET_SSID alone stops it (no closednet 0, DOWN, SET_AP 0,
  * SET_REGULATORY or UP, which would reach the station), mpc 1 when
- * mpcBack (Linux), offloads, mfp (bss) and wme_bss_disable back when
+ * mpcBack, offloads, mfp (bss) and wme_bss_disable back when
  * known.  Always CYWFM_WL_OK.
  */
 enum cywfmWlResult cywfmWlApConfigStopSecond(

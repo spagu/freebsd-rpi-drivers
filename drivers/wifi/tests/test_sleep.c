@@ -24,7 +24,10 @@ static void
 testConstants(void)
 {
 
-	/* Values of Linux brcmfmac sdio.h, chipcommon.h; bwfmreg.h. */
+	/*
+	 * Register offsets and bits: bwfmreg.h; [U] where the vendor's headers
+	 * are not read.
+	 */
 	CHECK(CYWFM_F1_WAKEUPCTRL == 0x1001e);
 	CHECK(CYWFM_F1_SLEEPCSR == 0x1001f);
 	CHECK(CYWFM_CCCR_BRCM_CARDCAP == 0xf0);

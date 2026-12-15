@@ -137,8 +137,7 @@ cywfmWlEscan(const uint8_t *data, size_t len, uint16_t *syncId,
 	/*
 	 * Offset 88 is 0 for a BSS without HT elements (measured: TKIP and
 	 * WEP networks, logs pi5-ap3-b1c and pi5-ap3-b2c); the control
-	 * channel then comes from the chanspec, as Linux brcmfmac does
-	 * (read in source: cfg80211.c:3412, brcmf_inform_single_bss).
+	 * channel then comes from the chanspec.
 	 */
 	ctl = bi[88];
 	if (ctl == 0 && cywfmWlChanspecChan(getLe16(bi + 72), &ctl,

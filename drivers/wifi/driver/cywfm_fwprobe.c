@@ -19,7 +19,7 @@
 
 /*
  * Commands that only read: the get half of a get/set pair, numbers as
- * Linux brcmfmac (fwil.h) and OpenBSD bwfm(4) name them.  The firmware
+ * OpenBSD bwfm(4) names them.  The firmware
  * picks the action by the number, not by the set flag, so anything not
  * in this list is refused: a set or an action (UP, DOWN, SCAN, ...)
  * must never go out through a diagnostic read.
@@ -218,7 +218,9 @@ parseVar(char *text, struct cywfmFwProbe *probe)
 	if ((sep = strchr(text, '+')) != NULL) {
 		probe->kind = CYWFM_FWPROBE_GET_IN;
 		*sep = '\0';
-		/* "name+hex/x" (docs/fw-offloads.md): this form dumps anyway. */
+		/*
+		 * "name+hex/x" (docs/fw-offloads.md): this form dumps anyway.
+		 */
 		len = strlen(sep + 1);
 		if (len >= 2 && strcmp(sep + 1 + len - 2, "/x") == 0)
 			sep[1 + len - 2] = '\0';

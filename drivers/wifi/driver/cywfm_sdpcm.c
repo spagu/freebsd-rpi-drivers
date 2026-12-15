@@ -166,7 +166,8 @@ cywfmSdpcmCanSend(uint8_t txSeq, uint8_t window)
 /*
  * The window to keep from a received header.  One that would allow
  * more than CYWFM_SDPCM_WINDOW_MAX frames is taken as damaged and
- * replaced by two credits, as brcmfmac does.
+ * replaced by two credits [U]: no source read gives the figure; a
+ * window of that size seen on a board would settle it.
  */
 uint8_t
 cywfmSdpcmWindow(uint8_t txSeq, uint8_t window)

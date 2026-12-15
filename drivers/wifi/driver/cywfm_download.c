@@ -20,8 +20,8 @@
  *                     enable function 2, wait until it is ready, set the
  *                     interrupt sources of the SDIO core
  *
- * The order and the values follow OpenBSD bwfm(4) and Linux brcmfmac;
- * this code is written from that description.  The card interrupt
+ * The order and the values follow OpenBSD bwfm(4); this code is written from
+ * that description.  The card interrupt
  * enables of the CCCR stay off: the module polls (iteration 5), and a
  * card interrupt would arrive on the interrupt shared with the SD card
  * (docs/hardware.md, Finding 4).
@@ -50,7 +50,8 @@
 #include "cywfm_var.h"
 
 #define	CYWFM_HT_TIMEOUT_MS	1000
-#define	CYWFM_F2_TIMEOUT_MS	3000	/* as brcmfmac's F2 ready wait */
+/* [U]: the 3 s come from no source read; a slower card would show it. */
+#define	CYWFM_F2_TIMEOUT_MS	3000
 #define	CYWFM_FW_READY_MS	1000	/* first interrupt of a warm start */
 #define	CYWFM_FW_READY_DELAY_MS	5
 #define	CYWFM_F2_READY		(1u << 2)	/* CCCR I/O ready, function 2 */

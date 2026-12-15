@@ -65,7 +65,7 @@ cywfmWlApPerBss(struct cywfmWlApPlan *plan, bool secondary)
 
 /*
  * A security value as the variable name or as the command cmd; on a
- * second interface always the variable, per BSS (Linux bsscfg form).
+ * second interface always the variable, per BSS (bsscfg form).
  */
 static void
 cywfmWlApSecStep(struct cywfmWlApPlan *plan, const struct cywfmWlApBss *bss,

@@ -21,8 +21,7 @@
  *   REFUSED   the header checks refuse it (short, data offset past the
  *             frame, longer than CYWFM_ETHER_MAX, firmware event type);
  *             the normal path drops and counts it in rx_drop as before
- *   NOT_BCDC  the version bits of the BCDC flags are not 2 (Linux
- *             bcdc.c refuses such a frame as "non-BCDC packet")
+ *   NOT_BCDC  the version bits of the BCDC flags are not 2
  *   NOT_OURS  the header checks take it, but the destination is neither
  *             this station nor a group address: an 802.11 frame read as
  *             802.3 lands here, its first byte (frame control, protocol

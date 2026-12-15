@@ -87,10 +87,10 @@ createMacOff(unsigned int ver)
 
 /*
  * Write the interface_create request of version ver (1-3) for an
- * access point (ap) or a station with address addr; Linux
- * brcmf_cfg80211_request_sta_if() and _ap_if().  Version 1 has the type
- * in the flags, versions 2 and 3 in iftype.  Fields Linux leaves 0 are
- * 0.  *outLen is the structure's length.
+ * access point (ap) or a station with address addr [U]: the layouts
+ * follow no source read, probe B1 checks them.  Version 1 has the type
+ * in the flags, versions 2 and 3 in iftype.  The other fields are 0.
+ * *outLen is the structure's length.
  */
 enum cywfmWlIfResult
 cywfmWlIfCreate(uint8_t *buf, size_t bufSize, unsigned int ver, bool ap,
@@ -149,8 +149,8 @@ cywfmWlIfCreateVer(const uint8_t *buf, size_t len, unsigned int *ver)
 }
 
 /*
- * Decode the data of an IF event (len bytes).  Refused as Linux
- * brcmf_fweh_handle_if_event() does: an index of 16 or more; also an
+ * Decode the data of an IF event (len bytes).  Refused: an index of 16 or
+ * more; also an
  * action other than add, delete, change.  The role is not checked.
  */
 enum cywfmWlIfResult

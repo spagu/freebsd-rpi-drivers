@@ -20,9 +20,7 @@
  * sends as closednet (cywfmWlApConfig(), after SET_SSID).  [U] Whether
  * the firmware applies closednet to a BSS that is already up: neither
  * reference driver sends it other than at the start (OpenBSD
- * sys/dev/ic/bwfm.c bwfm_hostap(); Linux brcmfmac cfg80211.c
- * brcmf_cfg80211_start_ap(), closednet from the hidden-SSID setting of
- * the start, and brcmf_cfg80211_stop_ap(), closednet 0).  The board
+ * sys/dev/ic/bwfm.c bwfm_hostap()).  The board
  * test settles it (beacon and probe response of the running BSS).
  */
 

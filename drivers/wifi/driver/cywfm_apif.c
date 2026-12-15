@@ -21,8 +21,8 @@
  * radar channel the DFS code of a single access point follows the
  * firmware as before (cywfm_apdfs.c).  Its stop is the plan of
  * cywfmWlApConfigStopSecond(): the empty SET_SSID, mpc 1 only with
- * hw.cywfm.ap2_mpc_stop (Linux sends it; with a station on bsscfg 0
- * its effect is unverified), no DOWN.
+ * hw.cywfm.ap2_mpc_stop (its effect with a station on bsscfg 0
+ * is unverified), no DOWN.
  *
  * Also the name of a start's security for the log, and the checks of a
  * new hostap vap: on the primary interface only the chip's own
@@ -58,7 +58,7 @@ SYSCTL_DECL(_hw_cywfm);
 static int	cywfmAp2MpcStop = 1;
 SYSCTL_INT(_hw_cywfm, OID_AUTO, ap2_mpc_stop, CTLFLAG_RWTUN,
     &cywfmAp2MpcStop, 0, "Second interface: 1: mpc 1 at the access point's "
-    "stop (Linux); 0: mpc stays 0 from the start");
+    "stop; 0: mpc stays 0 from the start");
 
 static struct mtx cywfmApLocMtx;
 static struct cywfmApLoc cywfmApLocNow;

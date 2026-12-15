@@ -180,8 +180,7 @@ cywfmWlSecurity(enum cywfmWlSec sec, enum cywfmWlAuth auth,
  * the association, an RSN or WPA element that fits.  Without one (open,
  * WEP): length 0, whatever net80211 holds, so that the element of an
  * earlier WPA join does not stay in the firmware (run ap4: a WEP join
- * sent it; Linux sends "wpaie" with every connect, cfg80211.c
- * brcmf_cfg80211_connect()).
+ * sent it).
  */
 enum cywfmWlResult
 cywfmWlIe(bool handshake, const uint8_t *ie, size_t len, size_t *ieLen)

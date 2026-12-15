@@ -21,8 +21,8 @@
 
 /*
  * Firmware error codes (status field) and the errno each maps to.  The
- * numbers are the firmware's "BCME" list as bwfm(4) and brcmfmac name
- * it; a code outside the table maps to EIO.
+ * numbers are the firmware's "BCME" list as bwfm(4) names it; a code outside
+ * the table maps to EIO.
  */
 static const struct {
 	int32_t		status;
@@ -178,7 +178,7 @@ cywfmBcdcParse(const uint8_t *buf, size_t len, struct cywfmBcdcHdr *hdr,
  * after its request timed out carries an older ID and does not match
  * the next request.  The command field is not compared: the firmware
  * (7.45.286) answers a set with command 0 (docs/hardware.md, run C1),
- * and bwfm(4) and brcmfmac match on the ID alone too.
+ * and bwfm(4) matches on the ID alone too.
  */
 enum cywfmBcdcResult
 cywfmBcdcMatch(const struct cywfmBcdcHdr *hdr, uint16_t id)
