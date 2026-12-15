@@ -10,8 +10,8 @@
  * requests, the wait for the IF event and the address read back.  The
  * life cycle and its rules are in cywfm_iface.c.
  *
- * Versions (unverified on these firmwares, probe B1): as Linux
- * brcmf_cfg80211_request_ap_if(), version 1, then 2, each blindly; if
+ * Versions (unverified on these firmwares, probe B1): version 1, then
+ * 2, each blindly; if
  * both fail, the version the firmware reports (a get of
  * interface_create with a 32-bit 0 as input), and version 3 only if it
  * says 3.  A version forced by hw.cywfm.iface_create_ver is the only
@@ -36,7 +36,8 @@
 #include "cywfm_var.h"
 #include "cywfm_wlif.h"
 
-#define	CYWFM_IFACE_WAIT_MS	1500	/* Linux BRCMF_VIF_EVENT_TIMEOUT */
+/* [U]: the 1.5 s come from no source read; a late IF event would show it. */
+#define	CYWFM_IFACE_WAIT_MS	1500
 
 static struct mtx cywfmIfaceMtx;
 static uint8_t	cywfmIfaceWant;		/* IF action awaited, 0: none */
@@ -90,7 +91,7 @@ cywfmIfaceDropLate(struct cywfmSoftc *sc, const struct cywfmWlIfEvent *ifev)
 
 /*
  * From the event task: an IF event of the firmware; given to a waiting
- * caller if it is the action awaited.  As Linux, an event without a
+ * caller if it is the action awaited.  An event without a
  * host interface (flag NOIF) is not one of ours.
  */
 void
@@ -206,7 +207,7 @@ cywfmIfaceVersion(struct cywfmSoftc *sc)
 
 /*
  * Ask for an access point interface with address addr: version forced
- * (1-3), or 0 for Linux's order.  *ver is the version taken.
+ * (1-3), or 0 for the order 1, 2, reported.  *ver is the version taken.
  */
 int
 cywfmIfaceRequest(struct cywfmSoftc *sc, u_int forced, const uint8_t *addr,

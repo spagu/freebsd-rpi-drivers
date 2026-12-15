@@ -43,7 +43,7 @@ cywfmWlIfMapDel(struct cywfmWlIfMap *map, unsigned int slot)
 /*
  * Map slot to firmware interface ifIdx and bsscfg bssIdx, replacing the
  * slot's earlier indexes.  Refused when an index belongs to another
- * slot (Linux keeps the primary when an IF event would replace it) or
+ * slot (the primary is kept when an IF event would replace it) or
  * when an index or the slot is above 15; the map is unchanged then.
  */
 enum cywfmWlIfResult

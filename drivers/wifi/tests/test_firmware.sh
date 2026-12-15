@@ -17,11 +17,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 fails=0
 
-ok() {		# ok "what" command...
-	what=$1; shift
-	if "$@" >/dev/null 2>&1; then echo "ok   $what"; else
-		echo "FAIL $what"; fails=$((fails + 1)); fi
-}
+. "$(dirname "$0")/lib.sh"
 
 sum() {
 	if command -v sha256 >/dev/null 2>&1; then sha256 -q "$1"

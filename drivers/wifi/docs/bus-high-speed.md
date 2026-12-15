@@ -51,7 +51,7 @@ So on this route the clock alone switches the controller. The module still sets 
 | Host high-speed bit | never set (quirk) | never set (quirk) | set above 25 MHz **[R]**: host control `0x07` at 50 MHz, `0x03` at 25 MHz |
 
 - No `max-frequency` and no `cap-sd-highspeed` in the Zero 2 W tree for this node (`ofwdump -p /soc/mmcnr@7e300000`) **[R]**, so `mmc_fdt_parse` changes neither `f_max` nor `caps` (`dev/mmc/mmc_helpers.c:48-49,102-108`) **[F]**. The node carries `brcm,overclock-50 = <0>`, a property no FreeBSD driver reads.
-- With the host bit off (`DONT_SET_HISPD_BIT`), the controller keeps its default-speed output timing while the card runs high-speed timing. Whether that holds at 50 MHz (Zero 2 W) and 41.67 MHz (Pi 4) on these boards is **[U]**; it is what the check after the switch is for.
+- With the host bit off (`DONT_SET_HISPD_BIT`), the controller keeps its default-speed output timing while the card runs high-speed timing. Whether that holds at 50 MHz (Zero 2 W) and 41.67 MHz (Pi 4) on these boards is **[R]**: it held in every load and reload cycle (U3, section 9). The check after the switch stays as the guard.
 - The Pi 5's SD card slot, the same controller type at another address, runs its card at 50 MHz **[R]**. That said nothing certain about the Wi-Fi slot's capability register; `sysctl dev.sdhci_acpi.1.slot0.debug.dumpcaps` reads it (`0x55eec832`, section 9).
 - Wiring: trace lengths, series resistors and pad drive strength of GPIO 34-39 (Pi 4, Zero 2 W) and of the Pi 5 Wi-Fi lines are not known from anything read here **[U]**. The module changes no pad setting.
 

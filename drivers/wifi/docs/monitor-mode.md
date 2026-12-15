@@ -205,6 +205,10 @@ Run from the serial console, not over a Wi-Fi ssh session: the probe may cut the
 6. Only if step 4 was accepted and showed nothing: steps 4 and 5 with 3 instead of 1.
 7. Way back, in this order of preference: `sysctl hw.cywfm.mon_set=0`; `ifconfig wlan0 down` (sends 0 by itself); `kldunload cywfm` (sends 0 first). The load power-cycles the chip (`manage_pins=1`, Pi 4 and Zero 2 W), so the next load starts from a clean chip whatever state the firmware was left in. Then restore the board in place, starting with `kenv -u hw.cywfm.mon_probe`, and mask the log before sharing it.
 
+### 7.4 Reading the result
+
+The outcomes of steps 4 to 6:
+
 - `SET_MONITOR 1: errno 45` (or another errno) with a firmware status, and `GET_MONITOR` word 0: the firmware refuses 108: M3 closed for this chip, no monitor mode with this firmware. Section 3 (a) becomes "not possible" for it
 - `errno 0`, `GET_MONITOR` word 1 (or 3), all `mon_rx` 0, `rx_other`, `rx_glom`, `ev_frames` moving as in step 3: the firmware takes the command and sends nothing more over SDIO: no frames to build monitor mode on. Closed in practice
 - `errno 0`, `mon_rx.not_ours` or `.not_bcdc` growing: frames arrive. The bytes after the BCDC header (and after `offset` words) tell the format: frame control first (`80 00` beacon, `40 00` probe request, `08 ..` data) is a bare 802.11 frame; `00 00` and a 16-bit length is a radiotap header; anything else is likely the firmware's receive header. That opens M4 and section 5, step 3

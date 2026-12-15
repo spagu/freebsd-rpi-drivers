@@ -35,9 +35,10 @@
  *            control mask, in each received header and in the mailbox
  *            (bit 2 of the mailbox word, mask in bits 24-31).  A packet
  *            of priority p uses precedence p, except priorities 0 (best
- *            effort) and 2, which swap, as in brcmfmac.
+ *            effort) and 2, which swap [U]: no source read gives the table;
+ *            a capture of the priority fields would show it.
  *
- * The layout is the one OpenBSD bwfm(4) and Linux brcmfmac use; this
+ * The layout is the one OpenBSD bwfm(4) uses; this
  * code is written from that description.  Packets come from a device
  * and from the network stack: every length is checked before use.
  */

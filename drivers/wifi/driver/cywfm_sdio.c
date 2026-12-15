@@ -79,8 +79,7 @@ cywfmCmd53Arg(bool write, uint8_t func, uint32_t addr, bool blockMode,
 /*
  * Plan the next CMD53 of a run of left bytes on a function with blocks
  * of blockSize bytes.  maxBlocks caps a block-mode command; 0 keeps the
- * run in byte mode.  The rule is the one of the Linux SDIO core
- * (sdio_io_rw_ext_helper()): a run longer than one byte-mode command
+ * run in byte mode.  The rule: a run longer than one byte-mode command
  * moves its whole blocks in block mode, the rest in byte mode of at most
  * one block (and 512 bytes, the 9-bit count).  A run of up to 512 bytes
  * therefore stays in byte mode.  False when there is nothing to move or

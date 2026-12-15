@@ -36,7 +36,7 @@
  * Channel list: the answer to GET_VALID_CHANNELS, a 32-bit count and
  * that many 32-bit channel numbers.
  *
- * The layout is the one OpenBSD bwfm(4) and Linux brcmfmac use; this
+ * The layout is the one OpenBSD bwfm(4) uses; this
  * code is written from that description.
  */
 

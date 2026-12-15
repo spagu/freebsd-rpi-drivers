@@ -24,8 +24,8 @@
  * entry ends with a NUL byte, one more NUL ends the list, zero bytes pad
  * it to a multiple of 4, and a 32-bit little-endian trailer holds the
  * padded length in words in the low half and its complement in the high
- * half.  The trailer layout is the one OpenBSD bwfm(4) and Linux
- * brcmfmac write; this parser is written from that description.
+ * half.  The trailer layout is the one OpenBSD bwfm(4) writes; this parser is
+ * written from that description.
  *
  * In the chip's RAM the code starts at the RAM base and the packed
  * NVRAM ends at the last byte of RAM, where the firmware looks for its
@@ -34,8 +34,8 @@
  *
  * The last 32-bit word of RAM is the NVRAM trailer until the firmware
  * runs; the firmware then replaces it with the address of its shared
- * area, which says whether a trap record is there (Linux brcmfmac,
- * sdio.c: brcmf_sdio_readshared(), brcmf_sdio_trap_info()).  The
+ * area, which says whether a trap record is there [U]: no source read
+ * gives the layout; a real trap would show it (docs/error-recovery.md).  The
  * cywfmTrap*() functions below check and decode what the host read from
  * the chip.  Everything that comes from the chip is checked first: an
  * address must be 4-byte aligned and the whole area must lie inside

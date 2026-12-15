@@ -67,16 +67,20 @@ function New-Card([string]$name) {
 function Get-Sha([string]$path) { (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLower() }
 
 # Installed names and sums of a chip, from tools\firmware.list.
-function Get-Expected([string]$chip) {
+# $boardName replaces the list's board name (the Pi 5 uses the Pi 4's chip).
+function Get-Expected([string]$chip, [string]$boardName = '') {
     Get-Content -LiteralPath (Join-Path $repo 'tools\firmware.list') |
         Where-Object { $_ -and $_ -notmatch '^#' } | ForEach-Object { , ($_ -split '\s+') } |
         Where-Object { $_[0] -eq $chip } |
-        ForEach-Object { [pscustomobject]@{ Name = "brcmfmac$chip-sdio.$($_[1]).$($_[3])"; Sum = $_[4] } }
+        ForEach-Object {
+            $board = if ($boardName) { $boardName } else { $_[1] }
+            [pscustomobject]@{ Name = "brcmfmac$chip-sdio.$board.$($_[3])"; Sum = $_[4] }
+        }
 }
 
-function Test-Staged([string]$label, [string]$card, [string]$chip) {
+function Test-Staged([string]$label, [string]$card, [string]$chip, [string]$boardName = '') {
     $stage = Join-Path $card 'cywfm'
-    $expected = @(Get-Expected $chip)
+    $expected = @(Get-Expected $chip $boardName)
     $files = @(Get-ChildItem -LiteralPath (Join-Path $stage 'firmware') | ForEach-Object Name)
     Check "${label}: $($expected.Count) firmware files under board names" (
         $files.Count -eq $expected.Count -and -not (Compare-Object $files ($expected | ForEach-Object Name)))
@@ -128,6 +132,13 @@ try {
     Check 'zero2w: second run' ((Invoke-Prepare $r @('-Board', 'zero2w', '-Drive', $card, '-Ssid', 'Test Net')) -eq 0)
     Check 'zero2w: copy still the stock file' ([IO.File]::ReadAllText((Join-Path $card 'config.txt.cywfm-bak')) -match '(?m)^dtoverlay=mmc$')
     Test-Staged 'zero2w again' $card '43436s'
+
+    # Pi 5: the Pi 4's chip under the Pi 5's board name, config.txt untouched.
+    $card = New-Card 'pi5'
+    Check 'pi5: runs' ((Invoke-Prepare $r @('-Board', 'pi5', '-Drive', $card, '-Ssid', 'Test Net', '-Country', 'GB')) -eq 0)
+    Test-Staged 'pi5' $card '43455' 'raspberrypi,5-model-b'
+    Check 'pi5: config.txt keeps dtoverlay=mmc' ([IO.File]::ReadAllText((Join-Path $card 'config.txt')) -match '(?m)^dtoverlay=mmc$')
+    Check 'pi5: no config.txt copy' (-not (Test-Path -LiteralPath (Join-Path $card 'config.txt.cywfm-bak')))
 
     # No network when every file is in firmware\: a commit that does not exist would give 404.
     $r = New-Repo 'repoOffline'

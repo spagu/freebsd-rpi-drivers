@@ -188,8 +188,8 @@ cywfmEvIf(struct cywfmSoftc *sc, const struct cywfmEvQEntry *e,
 }
 
 /*
- * The slot an event belongs to, by its bsscfg (docs/multi-vap.md 1.3, as Linux
- * routes by bsscfgidx): the second interface's bsscfg goes to the access point
+ * The slot an event belongs to, by its bsscfg (docs/multi-vap.md 1.3): the
+ * second interface's bsscfg goes to the access point
  * code; -1 drops it, with a log line: a bsscfg other than 0 while a second
  * interface is being created and not mapped yet, or that of a second interface
  * already removed.  Everything else, the IF event and every event of a

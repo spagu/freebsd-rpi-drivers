@@ -24,7 +24,7 @@
  *     6-7  reserved
  *
  * A length and complement of zero mean that the chip has no frame.  The
- * layout is the one OpenBSD bwfm(4) and Linux brcmfmac use; this code
+ * layout is the one OpenBSD bwfm(4) uses; this code
  * is written from that description.  Frames come from a device: every
  * field is checked against the frame length and the buffer before use.
  */
@@ -44,7 +44,7 @@
 #define	CYWFM_SDPCM_HW_LEN	4
 #define	CYWFM_SDPCM_SW_LEN	8
 #define	CYWFM_SDPCM_HDR_LEN	(CYWFM_SDPCM_HW_LEN + CYWFM_SDPCM_SW_LEN)
-#define	CYWFM_SDPCM_MAX_FRAME	2048	/* receive buffer, as brcmfmac */
+#define	CYWFM_SDPCM_MAX_FRAME	2048	/* receive buffer */
 /*
  * A control frame may be longer: an answer of up to 8192 bytes
  * (CYWFM_BCDC_MSG_MAX) after both headers and the BCDC header, with one

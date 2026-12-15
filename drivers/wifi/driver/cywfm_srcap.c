@@ -10,9 +10,8 @@
  * move the chip between sleep and wake.  No kernel dependencies.
  *
  * The facts come from OpenBSD bwfm(4) (bwfm_chip_sr_capable(),
- * bwfm_sdio_preinit()) and Linux brcmfmac (brcmf_chip_sr_capable(),
- * brcmf_sdio_sr_init(), brcmf_sdio_kso_control()); this file is written
- * from that description and covers only the two chips of the boards.
+ * bwfm_sdio_preinit()); this file is written from that description and
+ * covers only the two chips of the boards.
  */
 
 #include "cywfm_chip.h"

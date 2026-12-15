@@ -18,7 +18,7 @@
  * UP, then the "join" variable with SSID, BSSID and the channel of the scan
  * entry (SET_SSID when the firmware refuses it). hw.cywfm.join_down=0 drops the
  * DOWN, the infrastructure mode and the UP from every join but the first one
- * after attach, as brcmfmac's connect path does not take the interface down;
+ * after attach;
  * the rest is set with the radio up.  The infrastructure mode is the one
  * setting the firmware accepts only with the interface down, so it stays
  * together with DOWN and UP, once.  Default 1: DOWN and UP before each join, as
@@ -28,16 +28,19 @@
  *
  * Events (cywfmAssocEvent(), from the event task) move the vap on: a
  * successful association result (after reading "assoc_info" and the
- * association elements, hw.cywfm.assoc_info) moves AUTH to RUN directly (the path
+ * association elements, hw.cywfm.assoc_info) moves AUTH to RUN directly (the
+ * path
  * net80211 keeps for a join done in firmware), which tells
  * wpa_supplicant through the routing socket that the station is
  * associated; a failed join, authentication or association result
  * moves AUTH back to SCAN and reports a disassociation, so
  * wpa_supplicant tries again at once; an authentication or association
  * event with status unsolicited is no result and leaves the join
- * running (cywfmEventJoinVerdict(), hw.cywfm.join_unsolicited).  In RUN, a deauthentication, a
+ * running (cywfmEventJoinVerdict(), hw.cywfm.join_unsolicited).  In RUN, a
+ * deauthentication, a
  * disassociation, a link down or a roam event (the firmware moved to
- * another access point, which needs a new handshake) moves the vap to SCAN (not INIT,
+ * another access point, which needs a new handshake) moves the vap to SCAN
+ * (not INIT,
  * which would empty the scan cache that wpa_supplicant joins from).  A
  * join that has not reached RUN after CYWFM_JOIN_TIMEOUT_MS moves back
  * to SCAN too, as does a join the firmware refused.
@@ -48,8 +51,7 @@
  * open system, shared key, or automatic.  After UP and before the join
  * every WEP key of the vap goes to the firmware again ("wsec_key"), the
  * transmit key with the primary flag: net80211 may name the transmit
- * key after the keys reached iv_key_set, and Linux brcmfmac sends the
- * key of a WEP connect at the same point (cywfm_keygroup.c, shared with
+ * key after the keys reached iv_key_set (cywfm_keygroup.c, shared with
  * the access point).  A WEP join without a transmit key is refused
  * before any command.  Not compiled and not run on a board.
  *
@@ -376,8 +378,7 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	/*
 	 * Every join: the element, or an empty one for an open or WEP
 	 * network, which clears the element of an earlier WPA join (run
-	 * ap4).  A refused clear does not stop the join; Linux ignores
-	 * that answer too (brcmf_cfg80211_connect()).
+	 * ap4).  A refused clear does not stop the join.
 	 */
 	if (error == 0) {
 		wpaErr = cywfmVarSet(sc, "wpaie", r->ie, ieLen);
@@ -693,7 +694,7 @@ cywfmAssocReqCheck(const uint8_t *req, size_t len, bool cut)
 /*
  * After a successful association result: read "assoc_info" (request
  * and response lengths, with their fixed fields, and flags) and the
- * elements of both frames, as brcmfmac does, with the same read sizes.
+ * elements of both frames.
  * Firmware 7.45.x is reported to drop the link when they are not read
  * (docs/net80211-design.md, section 7).  Only the lengths are logged,
  * and the request's element is checked over the element length alone

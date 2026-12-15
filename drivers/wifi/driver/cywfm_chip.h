@@ -68,7 +68,7 @@
 /*
  * Registers of the SDIO device core, offsets from its base, and the
  * values the module writes to start the firmware (as OpenBSD bwfm(4)
- * and Linux brcmfmac do).
+ * does).
  */
 #define	CYWFM_SDIOD_INTSTATUS	0x20	/* interrupt status, write 1 clears */
 #define	CYWFM_SDIOD_HOSTINTMASK	0x24	/* sources passed to the host */
@@ -92,8 +92,8 @@
 
 /*
  * Function 2, the frame channel: block size and the address of its FIFO
- * (any address works; brcmfmac uses the 32-bit access flag over offset
- * 0, and so does the module).
+ * (any address works; the module uses the 32-bit access flag over
+ * offset 0).
  */
 #define	CYWFM_F2_BLOCK_SIZE	512
 #define	CYWFM_F2_FIFO_ADDR	CYWFM_BP_ACCESS_32

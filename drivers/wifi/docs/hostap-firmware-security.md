@@ -67,7 +67,7 @@ The layout is the one `cywfmWlKey()` builds (`driver/cywfm_wlkey.h`) **[O][R]**:
 
 ## 6. Michael MIC failures and countermeasures
 
-TKIP needs countermeasures: two Michael failures within 60 s stop the network for 60 s (IEEE 802.11-2020, 12.5.2.4). The firmware checks the Michael MIC itself and reports a failure with event `MIC_ERROR` (17). The module (compiled for `mmcbr` on 15.1, never run) passes it to net80211, in both roles.
+TKIP needs countermeasures: two Michael failures within 60 s stop the network for 60 s (IEEE 802.11-2020, 12.5.2.4). The firmware checks the Michael MIC itself and reports a failure with event `MIC_ERROR` (17). The module passes it to net80211, in both roles; no real failure has been produced on a board (end of this section).
 
 **The event**:
 

@@ -40,9 +40,9 @@
  * (decoded by cywfm_wlscan.c), and the end of the scan as one more
  * ESCAN_RESULT with another status (SUCCESS, or the reason it stopped).
  * A scan in progress stops on the command SCAN with a channel list of
- * the one channel 0xffff, as brcmfmac does; it ends with status ABORT.
+ * the one channel 0xffff; it ends with status ABORT.
  *
- * The layout is the one OpenBSD bwfm(4) and Linux brcmfmac use; this
+ * The layout is the one OpenBSD bwfm(4) uses; this
  * code is written from that description.  Events come from a device:
  * every length is checked before use.
  */
@@ -145,8 +145,8 @@ enum cywfmEventJoin {
 #define	CYWFM_EVENT_FLAG_GROUP	0x0004	/* MIC_ERROR: the group key failed */
 
 /*
- * A TKIP Michael failure (event MIC_ERROR), as Linux brcmfmac
- * reads it (cfg80211.c brcmf_notify_mic_status(), fweh.h): no event
+ * A TKIP Michael failure (event MIC_ERROR) [U]: the layout follows no
+ * source read, a Michael failure on a board would show it: no event
  * data; flag GROUP set for a failure under the group key, clear for the
  * pairwise key; the address is the transmitter of the frame.  For
  * net80211 (ieee80211_notify_michael_failure()) it becomes the source
@@ -169,8 +169,7 @@ struct cywfmEventMic {
  * scan parameters: SSID length and 32 bytes, BSSID, BSS type, scan
  * type, probes, active, passive and home time (ms, -1: firmware
  * default), channel count (low 16 bits) and SSID count (high 16 bits),
- * channel list; Linux brcmfmac, struct brcmf_scan_params_le in
- * fwil_types.h.
+ * channel list (measured: the firmware takes it, scans run on all boards).
  */
 #define	CYWFM_ESCAN_PARAMS_LEN	72
 #define	CYWFM_ESCAN_CHAN_LEN	2	/* one chanspec in the list */

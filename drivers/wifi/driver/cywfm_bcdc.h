@@ -29,7 +29,7 @@
  * chunk carries a 12-byte download header (flags, type, length, CRC)
  * before its data.
  *
- * The layout is the one OpenBSD bwfm(4) and Linux brcmfmac use; this
+ * The layout is the one OpenBSD bwfm(4) uses; this
  * code is written from that description.  Answers come from a device:
  * every length is checked before use.
  */
@@ -49,9 +49,10 @@
 #define	CYWFM_BCDC_HDR_LEN	16
 /*
  * Longest buffer a command announces, and so the longest answer: 8192
- * bytes, as Linux brcmfmac (BRCMF_DCMD_MAXLEN).  A command goes out cut
- * to CYWFM_BCDC_TX_MAX bytes, header included, as brcmfmac sends it
- * (BRCMF_TX_IOCTL_MAX_MSG_SIZE, 1518): the length field still announces
+ * bytes [U]: the size no source read gives, the firmware answers in full
+ * (measured).  A command goes out cut
+ * to CYWFM_BCDC_TX_MAX bytes, header included (1518): the length field still
+ * announces
  * the whole buffer, and the firmware answers with all of it.
  */
 #define	CYWFM_BCDC_MSG_MAX	8192

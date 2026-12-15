@@ -32,18 +32,9 @@
  *  58  u16  20 on every frame measured (a width in MHz?); not used
  *  64       frame control of the 802.11 frame, on every frame
  *
- * Linux brcmfmac (drivers/net/wireless/broadcom/brcm80211/brcmfmac,
- * master of 2026-11-30) knows three cases in brcmf_netif_mon_rx()
- * (core.c:434-480): a radiotap header from the firmware (capability
- * "rtap", feature.c:42-43); a hardware receive header, struct
- * wlc_d11rxhdr of 48 bytes (core.c:41-66), then 2 pad bytes when
- * RxStatus1 bit 2 is set and 6 PHY bytes (core.c:37-39, 446-451),
- * chosen only by the firmware ID of two PCIe chips (feature.c:98-107);
- * else the frame with its last 4 bytes cut.  The 43455's header fits
- * none: the frame starts at byte 64 on every frame, not 54 or 56, and
- * bit 2 of bytes 16-17 is 0 on all of them.  The BCM43430's bare frame
- * is the third case, except for the signal over bytes 2-3, which
- * brcmfmac does not read.
+ * The 43455's frame starts at byte 64 on every frame, and bit 2 of
+ * bytes 16-17 is 0 on all of them (measured).  The BCM43430 sends the
+ * bare frame with the signal over bytes 2-3.
  */
 
 #ifndef _KERNEL

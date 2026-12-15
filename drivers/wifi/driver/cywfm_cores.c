@@ -12,7 +12,7 @@
  * its RAM.  The chip is powered down at unload (WL_ON), which undoes all
  * of it.
  *
- * Two kinds of CPU are known, as in OpenBSD bwfm(4) and Linux brcmfmac:
+ * Two kinds of CPU are known, as in OpenBSD bwfm(4):
  *
  *   ARM Cortex-R4   RAM inside the CPU core (cywfm_cr4.c); CYW43455
  *   ARM Cortex-M3   RAM in a separate memory core (cywfm_cm3.c); 43430

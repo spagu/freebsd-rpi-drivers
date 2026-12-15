@@ -68,7 +68,7 @@ static int	cywfmIfaceIfIdx = -1, cywfmIfaceBssIdx = -1;
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, iface_create_ver, CTLFLAG_RWTUN,
     &cywfmIfaceCreateVer, 0,
-    "interface_create version: 0 as Linux (1, 2, then 3 if reported), 1-3");
+    "interface_create version: 0 tries 1, 2, then 3 if reported; 1-3");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, iface_ver, CTLFLAG_RD, &cywfmIfaceVerUsed,
     0, "interface_create version the firmware took, 0: none");
 SYSCTL_INT(_hw_cywfm, OID_AUTO, iface_ifidx, CTLFLAG_RD, &cywfmIfaceIfIdx,

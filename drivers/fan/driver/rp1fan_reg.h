@@ -7,8 +7,10 @@
 /*
  * Addresses and register bits of the Raspberry Pi 5 fan: the temperature
  * sensor of the BCM2712 SoC and the PWM, clock, pin and pad registers of
- * the RP1 chip.  The numbers come from the Linux drivers for RP1 and for
- * the BCM2712 temperature monitor.
+ * the RP1 chip.  The numbers run the fan on the Pi 5 (tested 2026-12-13,
+ * README.md); where each one comes from is [U]: the check is the RP1
+ * peripherals datasheet and the temperature calibration in the SoC's
+ * documentation, neither of which is in the repository.
  */
 
 #ifndef _RP1FAN_REG_H_

@@ -10,17 +10,16 @@
  * (docs/boards.md).  Two diagnostic tunables, both off
  * by default, so a load sends what it sent before:
  *
- *   hw.cywfm.init_set   a mask of settings Linux brcmfmac and OpenBSD
- *                       bwfm(4) send at start and this module does not,
+ *   hw.cywfm.init_set   a mask of settings OpenBSD bwfm(4) sends at
+ *                       start and this module does not,
  *                       sent once after the net80211 attach:
  *                         1  scan times: SET_SCAN_CHANNEL_TIME (185)
  *                            40 ms, SET_SCAN_UNASSOC_TIME (187) 40 ms,
  *                            SET_SCAN_PASSIVE_TIME (258) 120 ms (both)
  *                         2  "mpc" 1 (both)
  *                         4  "join_pref": RSSI delta 8 for 5 GHz, then
- *                            RSSI (both, brcmf_c_set_joinpref_default)
- *                         8  "bcn_timeout" 4 (brcmfmac with roaming
- *                            off)
+ *                            RSSI
+ *                         8  "bcn_timeout" 4 (roaming off)
  *                        16  SET_INFRA 1 with the radio still down, as
  *                            both drivers set it once at start: with
  *                            hw.cywfm.join_down=0 the first join then
@@ -71,7 +70,7 @@ static int cywfmInitSet;
 static int cywfmJoinCounters;
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, init_set, CTLFLAG_RDTUN, &cywfmInitSet, 0,
-    "Start settings of brcmfmac/bwfm to send (mask, diagnostic)");
+    "Start settings of bwfm to send (mask, diagnostic)");
 SYSCTL_INT(_hw_cywfm, OID_AUTO, join_counters, CTLFLAG_RWTUN,
     &cywfmJoinCounters, 0,
     "1: log frame counter changes from each join to its result");

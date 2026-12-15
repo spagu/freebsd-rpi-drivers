@@ -8,8 +8,8 @@
  * cywfm: CPU operations of the ARM Cortex-M3 with a separate memory
  * core (chip number 43430).  The steps and their order are those of
  * OpenBSD bwfm(4) (bwfm_chip_cm3_set_passive, bwfm_chip_cm3_set_active,
- * bwfm_chip_socram_ramsize) and Linux brcmfmac (the functions of the
- * same names in chip.c); this code is written from that description.
+ * bwfm_chip_socram_ramsize); this code is written from that
+ * description.
  *
  * The CPU has no halt bit: it is halted by holding its core in reset,
  * and started by releasing that reset.  It boots from the start of its

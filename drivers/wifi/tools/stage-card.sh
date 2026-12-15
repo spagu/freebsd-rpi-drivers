@@ -7,11 +7,13 @@
 # the folder on a card with it and tools/package.sh packs it in the
 # release archive.
 #
-#   tools/stage-card.sh -k module -f fwdir -c "chip ..." dir
+#   tools/stage-card.sh -k module -f fwdir -c "chip ..." [-b board] dir
 #
 #   -k module  the built cywfm.ko
 #   -f dir     firmware files named as fetch-firmware.sh leaves them
 #   -c chips   chips (43455, 43456, 43436s) whose files are copied
+#   -b board   copy only the files named for this board (as in
+#              raspberrypi,4-model-b); without it every file of the chips
 #   dir        folder to fill (made if missing)
 #
 # Wi-Fi settings (wifi.conf) are not written here.
@@ -19,7 +21,7 @@
 set -eu
 
 TOOLS=$(cd "$(dirname "$0")" && pwd)
-KO=; FWDIR=; CHIPS=
+KO=; FWDIR=; CHIPS=; BOARD=
 
 die() {
 	echo "stage-card.sh: $*" >&2
@@ -34,28 +36,35 @@ sha256of() {
 	fi
 }
 
-while getopts "c:f:k:" opt; do
+while getopts "b:c:f:k:" opt; do
 	case $opt in
+	b) BOARD=$OPTARG ;;
 	c) CHIPS=$OPTARG ;;
 	f) FWDIR=$OPTARG ;;
 	k) KO=$OPTARG ;;
-	*) die "usage: stage-card.sh -k module -f fwdir -c \"chip ...\" dir" ;;
+	*) die "usage: stage-card.sh -k module -f fwdir -c \"chip ...\" [-b board] dir" ;;
 	esac
 done
 shift $((OPTIND - 1))
 [ $# -eq 1 ] && [ -n "$KO" ] && [ -n "$FWDIR" ] && [ -n "$CHIPS" ] ||
-    die "usage: stage-card.sh -k module -f fwdir -c \"chip ...\" dir"
+    die "usage: stage-card.sh -k module -f fwdir -c \"chip ...\" [-b board] dir"
 stage=$1
 [ -f "$KO" ] || die "no module: $KO"
+# Name of one chip's files up to the suffix; with -b it carries the board.
+stem() {
+	echo "$FWDIR/brcmfmac$1-sdio${BOARD:+.$BOARD}"
+}
 for chip in $CHIPS; do
-	ls "$FWDIR"/brcmfmac"$chip"-sdio.*.bin >/dev/null 2>&1 ||
-	    die "no firmware of chip $chip in $FWDIR"
+	p=$(stem "$chip")
+	ls "$p".*bin >/dev/null 2>&1 ||
+	    die "no firmware of chip $chip${BOARD:+ for $BOARD} in $FWDIR"
 done
 
 mkdir -p "$stage/firmware"
 cp "$KO" "$stage/cywfm.ko"
 for chip in $CHIPS; do
-	cp "$FWDIR"/brcmfmac"$chip"-sdio.* "$stage/firmware/"
+	p=$(stem "$chip")
+	cp "$p".* "$stage/firmware/"
 done
 cp "$TOOLS/card-install.sh" "$stage/install.sh"
 (

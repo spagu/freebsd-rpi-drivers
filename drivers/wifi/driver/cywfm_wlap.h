@@ -104,7 +104,7 @@ enum cywfmWlApEv {
 
 /* Which event fields mean success for ASSOC_IND and REASSOC_IND. */
 #define	CYWFM_WL_AP_EVCHK_STATUS 0x1	/* status 0 (net80211 2.1, default) */
-#define	CYWFM_WL_AP_EVCHK_REASON 0x2	/* reason 0 (Linux, firmware 4) */
+#define	CYWFM_WL_AP_EVCHK_REASON 0x2	/* reason 0 */
 
 /* Fields of a sta_info answer (firmware 5). */
 struct cywfmWlApStaInfo {

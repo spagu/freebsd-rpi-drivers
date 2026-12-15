@@ -57,7 +57,7 @@ tools/prepare-card.sh -b pi4 -m /media/$USER/EFI -s "network name" -c GB        
 powershell -ExecutionPolicy Bypass -File tools\prepare-card.ps1 -Board pi4 -Drive E: -Ssid "network name" -Country GB
 ```
 
-From FreeBSD the board joins the network on first boot. From Linux and Windows, log in once and run `sh /boot/efi/cywfm/install.sh`.
+`-b` is `pi4`, `pi5` or `zero2w`; the Pi 5 also needs the boot files of a UEFI firmware on the card ([docs/pi5.md](docs/pi5.md)). From FreeBSD the board joins the network on first boot. From Linux and Windows, log in once and run `sh /boot/efi/cywfm/install.sh`.
 
 Guide, and the serial console for a board with no network yet: [docs/install-card.md](docs/install-card.md). Release archives: [GitHub releases](https://github.com/spagu/freebsd-rpi-wifi/releases).
 

@@ -33,7 +33,7 @@
  * frames: cywfm_datapath.c), only while the chip has a credit, padded
  * to whole words (and to whole blocks beyond one block), sent in
  * transfers of one block.  A command is at most CYWFM_CTL_TX_MAX bytes
- * (1518, as Linux brcmfmac), so its frame takes up to three transfers.
+ * (1518), so its frame takes up to three transfers.
  */
 
 #include <sys/param.h>

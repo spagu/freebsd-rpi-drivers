@@ -29,8 +29,8 @@
  * there; inactive after radar (0x10), and passive (0x20) without
  * radar, mean the firmware does not permit an access point there.
  *
- * The layouts are the ones Linux brcmfmac (brcmu_d11.h, d11.c) and
- * OpenBSD bwfm(4) use; this code is written from that description.
+ * The layouts are the ones OpenBSD bwfm(4) uses; this code is written from
+ * that description.
  * Answers come from a device: every value is checked before use.
  */
 
@@ -61,7 +61,10 @@
 #define	CYWFM_WL_BWCAP_40	0x2
 #define	CYWFM_WL_BWCAP_80	0x4
 
-/* "per_chan_info" flags (Linux brcmu_wifi.h WL_CHAN_*). */
+/*
+ * "per_chan_info" flags [U]: read back from the firmware on the boards
+ * (docs/hostap-wide-dfs.md); no vendor document read.
+ */
 #define	CYWFM_WL_CHINFO_RADAR	0x08
 #define	CYWFM_WL_CHINFO_INACTIVE 0x10
 #define	CYWFM_WL_CHINFO_PASSIVE	0x20

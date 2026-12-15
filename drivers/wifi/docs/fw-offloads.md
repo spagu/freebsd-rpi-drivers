@@ -8,7 +8,7 @@ What the chip's firmware can do on its own while the host sleeps or is busy, wha
 | --- | --- |
 | **[O]** | OpenBSD `sys/dev/ic/bwfm.c`, `bwfmreg.h` (master) |
 | **[H]** | the public Infineon Wi-Fi host driver header `whd_wlioctl.h` (`WHD/COMPONENT_WIFI6/src/include`, master, written for newer firmware than 7.45): names and layouts only, every one also **[U]** for 7.45 |
-| **[F]** | FreeBSD 15.1-RELEASE sources, `sys/`, and `contrib/wpa/src/drivers/driver_bsd.c` of `releng/15.1`; file and line given |
+| **[F]** | FreeBSD `main` sources (2026-12-15), `sys/`, and `contrib/wpa/src/drivers/driver_bsd.c`; file and function or macro given, no line numbers |
 | **[R]** | a measurement on a board or a firmware file |
 | **[U]** | unverified: to be checked on the chip, with the probe given |
 
@@ -40,9 +40,9 @@ The images are RAM patches over ROM code (`-roml`), so a missing word proves not
 
 ### FreeBSD side
 
-- Address changes reach a driver through the event `ifaddr_event_ext` (`net/if_var.h:357-360`, `IFADDR_EVENT_ADD` 0, `IFADDR_EVENT_DEL` 1) **[F]**. IPv4 invokes it after an address is added (`netinet/in.c:685`, in `in_aifaddr_ioctl()`, with the `in_control` lock held) and after one is removed (`netinet/in.c:806`, `in_difaddr_ioctl()`) **[F]**. IPv6 invokes it on `SIOCDIFADDR_IN6` (`netinet6/in6.c:595`) and from `in6_notify_ifa()` after an address is set up (`netinet6/in6.c:1627`, which warns that the handler may sleep) **[F]**. Autoconfigured addresses (link-local, SLAAC) take the same path.
-- The addresses of one interface: `if_foreach_addr_type(ifp, AF_INET or AF_INET6, cb, arg)` (`net/if_var.h:683`), which walks the list inside the network epoch (`net/if.c:4733-4742`) **[F]**.
-- An IPv6 address is first tentative while duplicate address detection runs (`IN6_IFF_TENTATIVE`, `IN6_IFF_NOTREADY` in `netinet6/in6_var.h:492-505`) **[F]**, and the end of the detection raises no address event. In the kernel a link-local address carries its zone in bytes 2-3; `in6_clearscope()` removes it (`netinet6/scope6.c:453`, `scope6_var.h:61`) **[F]**.
+- Address changes reach a driver through the event `ifaddr_event_ext` (`net/if_var.h`, `IFADDR_EVENT_ADD` 0, `IFADDR_EVENT_DEL` 1) **[F]**. IPv4 invokes it after an address is added (`netinet/in.c`, in `in_aifaddr_ioctl()`, with the `in_control` lock held) and after one is removed (`netinet/in.c`, `in_difaddr_ioctl()`) **[F]**. IPv6 invokes it on `SIOCDIFADDR_IN6` (`netinet6/in6.c`) and from `in6_notify_ifa()` after an address is set up (`netinet6/in6.c`, which warns that the handler may sleep) **[F]**. Autoconfigured addresses (link-local, SLAAC) take the same path.
+- The addresses of one interface: `if_foreach_addr_type(ifp, AF_INET or AF_INET6, cb, arg)` (`net/if_var.h`), which walks the list inside the network epoch (`net/if.c`) **[F]**.
+- An IPv6 address is first tentative while duplicate address detection runs (`IN6_IFF_TENTATIVE`, `IN6_IFF_NOTREADY` in `netinet6/in6_var.h`) **[F]**, and the end of the detection raises no address event. In the kernel a link-local address carries its zone in bytes 2-3; `in6_clearscope()` removes it (`netinet6/scope6.c`, `scope6_var.h`) **[F]**.
 
 ### Decision and code
 
@@ -101,9 +101,9 @@ Both chips have the variable `pfn` and read it as 0 (section 7) **[R]**. The str
 
 ### FreeBSD side
 
-- `wpa_supplicant`'s BSD back end has no scheduled scan: its operations table has `scan2` and `get_scan_results2`, no `sched_scan` or `stop_sched_scan` (`driver_bsd.c:1855-1889`, `releng/15.1`) **[F]**. It sets roaming to manual (`IEEE80211_IOC_ROAMING`, `IEEE80211_ROAMING_MANUAL`, `driver_bsd.c:1409`) **[F]**, so the decision to scan and to roam is `wpa_supplicant`'s.
-- net80211 has background scan (`IEEE80211_C_BGSCAN`, `_ieee80211.h:498`; `IEEE80211_IOC_BGSCAN`, `_BGSCAN_IDLE`, `_BGSCAN_INTERVAL`, `ieee80211_ioctl.h:674-676`), started by received beacons in RUN (`startbgscan()`, `ieee80211_sta.c:1355-1368`, `1640-1658`) and refused unless the driver sets the capability (`ieee80211_ioctl.c:2608-2610`, `3178-3184`) **[F]**. With `IEEE80211_FEXT_SCAN_OFFLOAD` (`ieee80211_var.h:696`), which `cywfm` sets (`driver/cywfm_wlan.c`), net80211 hands each scan to the driver (`ieee80211_scan_sw.c:484`) **[F]**. Roaming by net80211 needs `IEEE80211_ROAMING_AUTO` (`_ieee80211.h:130-132`, `ieee80211_sta.c:151`) **[F]**.
-- `IEEE80211_IOC_SCAN_REQ` (103) takes flags, a duration and SSIDs (`ieee80211_ioctl.h:706`, `790-810`): a single scan, no period, no list of networks to wake on **[F]**.
+- `wpa_supplicant`'s BSD back end has no scheduled scan: its operations table has `scan2` and `get_scan_results2`, no `sched_scan` or `stop_sched_scan` (`driver_bsd.c`) **[F]**. It sets roaming to manual (`IEEE80211_IOC_ROAMING`, `IEEE80211_ROAMING_MANUAL`, `driver_bsd.c`) **[F]**, so the decision to scan and to roam is `wpa_supplicant`'s.
+- net80211 has background scan (`IEEE80211_C_BGSCAN`, `_ieee80211.h`; `IEEE80211_IOC_BGSCAN`, `_BGSCAN_IDLE`, `_BGSCAN_INTERVAL`, `ieee80211_ioctl.h`), started by received beacons in RUN (`startbgscan()` in `ieee80211_sta.c`) and refused unless the driver sets the capability (`IEEE80211_C_BGSCAN` tests in `ieee80211_ioctl.c`) **[F]**. With `IEEE80211_FEXT_SCAN_OFFLOAD` (`ieee80211_var.h`), which `cywfm` sets (`driver/cywfm_wlan.c`), net80211 hands each scan to the driver (`ieee80211_scan_sw.c`) **[F]**. Roaming by net80211 needs `IEEE80211_ROAMING_AUTO` (`_ieee80211.h`, `ieee80211_sta.c`) **[F]**.
+- `IEEE80211_IOC_SCAN_REQ` (103) takes flags, a duration and SSIDs (`ieee80211_ioctl.h`): a single scan, no period, no list of networks to wake on **[F]**.
 
 ### Decision
 
@@ -117,9 +117,9 @@ Both chips have `wowl`, which reads 0; the CYW43455 answers `wowl_cap` (section 
 
 ### FreeBSD side
 
-- **The boards do not suspend.** The only suspend path of the kernel is `power_pm_suspend()` (`kern/subr_power.c:76-90`), which does nothing unless a power manager registered; only ACPI registers one (`dev/acpica/acpi.c:727`, `4763`), and the arm64 ACPI sleep entry returns -1 (`arm64/acpica/acpi_wakeup.c:41-44`) **[F]**. PSCI is used only for `CPU_SUSPEND` (idle) (`dev/psci/psci.h:78`, `90`) **[F]**. So there is no state from which Wi-Fi could wake the board.
+- **The boards do not suspend.** The only suspend path of the kernel is `power_pm_suspend()` (`kern/subr_power.c`). It maps a transition (standby, suspend, hibernate) to a sleep type of `enum power_stype` (`sys/power.h`: awake, standby, `fw_suspend`, `suspend_to_idle`, `fw_hibernate`, poweroff) and returns `ENXIO` unless a power manager registered with `power_pm_register()`. Only ACPI registers one (`acpi_pm_func()` in `dev/acpica/acpi.c`). It marks `suspend_to_idle` as supported on amd64 only, and the arm64 ACPI sleep entry `acpi_sleep_machdep()` returns -1 (`arm64/acpica/acpi_wakeup.c`, "ARM64TODO") **[F]**. PSCI is used only for `CPU_SUSPEND` (idle) (`PSCI_FNID_CPU_SUSPEND` in `dev/psci/psci.h`) **[F]**. So there is no state from which Wi-Fi could wake the board.
 - **No wake line.** On the Zero 2 W the node `wifi@1` under `mmcnr@7e300000` has only `reg`, `compatible` (`brcm,bcm4329-fmac`) and `phandle`, no `interrupts` (`ofwdump`) **[R]**. Pi 4 and Pi 5 not read **[U]**.
-- **The interface exists but has nothing behind it.** `IFCAP_WOL_UCAST`, `IFCAP_WOL_MCAST`, `IFCAP_WOL_MAGIC` (`net/if.h:235-237`, `277-279`, `310`) **[F]**; `SIOCSIFCAP` on a vap reaches the driver through `ic_ioctl` before `ether_ioctl()` (`net/if.c:2643-2649`, `net80211/ieee80211_ioctl.c:3716-3724`) **[F]**; no file in `sys/net80211` uses `IFCAP_WOL` **[F]**.
+- **The interface exists but has nothing behind it.** `IFCAP_WOL_UCAST`, `IFCAP_WOL_MCAST`, `IFCAP_WOL_MAGIC` (`net/if.h`) **[F]**; `SIOCSIFCAP` on a vap reaches the driver through `ic_ioctl` before `ether_ioctl()` (`SIOCSIFCAP` in `net/if.c`, `ic_ioctl` in `net80211/ieee80211_ioctl.c`) **[F]**; no file in `sys/net80211` uses `IFCAP_WOL` **[F]**.
 
 ### Decision
 
