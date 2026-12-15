@@ -56,5 +56,27 @@ check "unknown action" 2 $?
 $run > /dev/null 2>&1
 check "no action" 2 $?
 
+# Kernel tree check: a fake uname -K and a fake sys/param.h.
+fake=$(mktemp -d)
+mkdir -p "$fake/bin" "$fake/sys/sys"
+printf '#!/bin/sh\n[ "$1" = -K ] && echo 1501000\n' > "$fake/bin/uname"
+chmod +x "$fake/bin/uname"
+setTree() { printf '#define __FreeBSD_version %s\n' "$1" > "$fake/sys/sys/param.h"; }
+runTree() { PATH="$fake/bin:$PATH" SYSDIR="$fake/sys" MAKE=true $run build fan 2>&1; }
+setTree 1500068
+out=$(runTree); status=$?
+check "tree of another release stops the build" 2 $status
+check "mismatch message names SYSDIR" 1 "$(echo "$out" | grep -c 'set SYSDIR=')"
+setTree 1501007
+runTree > /dev/null
+check "tree of the same release builds" 0 $?
+rm "$fake/sys/sys/param.h"
+runTree > /dev/null
+check "tree without param.h stops the build" 2 $?
+setTree 1500068
+PATH="$fake/bin:$PATH" SYSDIR="$fake/sys" MAKE=true $run -n build fan > /dev/null
+check "-n does not check the tree" 0 $?
+rm -rf "$fake"
+
 echo "test_drivers: $passed passed, $failed failed"
 [ "$failed" -eq 0 ]

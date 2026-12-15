@@ -7,6 +7,8 @@
 # stands for the drivers that board can use.  -n prints the commands only.
 # The first failure stops the run; with -k the run goes on, lists every
 # failed driver and make target at the end, and exits 1.  MAKE sets the make program.
+# build and install stop when the kernel source tree (SYSDIR, default
+# /usr/src/sys) is from another FreeBSD release than the running kernel.
 set -eu
 
 allDrivers="wifi bluetooth audio soc rp1 fan"
@@ -42,6 +44,19 @@ targetsOf() {
 	esac
 }
 
+# checkTree: stop when the sys/ tree of SYSDIR is not the release of the
+# running kernel (`uname -K`).  Compares major and minor only, so a patch
+# level does not matter.  Skipped where `uname -K` does not exist.
+checkTree() {
+	kernel=$(uname -K 2>/dev/null) || return 0
+	sysdir=${SYSDIR:-/usr/src/sys}
+	tree=$(sed -n 's/^#define[[:space:]]*__FreeBSD_version[[:space:]]*\([0-9]*\).*/\1/p' \
+	    "$sysdir/sys/param.h" 2>/dev/null | head -1)
+	[ -n "$tree" ] || die "no $sysdir/sys/param.h; set SYSDIR=<path to the sys/ tree of the running kernel>"
+	[ "${tree%???}" = "${kernel%???}" ] ||
+	    die "$sysdir is FreeBSD version $tree, the kernel is $kernel; set SYSDIR=<path to a matching sys/ tree>"
+}
+
 dry=
 keep=
 while [ $# -gt 0 ]; do
@@ -72,6 +87,10 @@ if [ "$action" = list ]; then
 	echo "${names# }"
 	exit 0
 fi
+
+case $action in
+build|install) [ -n "$dry" ] || checkTree ;;
+esac
 
 failed=
 for name in $names; do
