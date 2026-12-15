@@ -42,7 +42,7 @@ The Wi-Fi radio of the same chips is driven by `cywfm`, a separate module in a s
 
 ## Quick start
 
-On a FreeBSD 15.1 arm64 board with `/usr/src/sys`. On a pkgbase image the base Bluetooth tools (`hccontrol`, `l2ping`, `sdpd`, `hcsecd`, `libbluetooth`) are not installed: enable the `FreeBSD-base` repository and `pkg install FreeBSD-bluetooth FreeBSD-bluetooth-lib` to run the stack; building the programs also needs `FreeBSD-bluetooth-dev`.
+On a FreeBSD 15.1 arm64 board with `/usr/src/sys`. Copy the whole repository to the board, not only `drivers/bluetooth`: `tools/fetch-firmware.sh` runs `common/fetch-firmware.sh` and `make install` takes the patch files from the top-level `firmware/`. On a pkgbase image the base Bluetooth tools (`hccontrol`, `l2ping`, `sdpd`, `hcsecd`, `libbluetooth`) are not installed: enable the `FreeBSD-base` repository and `pkg install FreeBSD-bluetooth FreeBSD-bluetooth-lib` to run the stack; building the programs also needs `FreeBSD-bluetooth-dev`.
 
 ```sh
 make                      # help
