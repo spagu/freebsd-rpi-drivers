@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Tested
+- `rp1eth` with a cable straight to a Pi 4: no link on either end, and the fault is on the wire. Both BCM54213PE PHYs answer at address 1, are out of reset and autonegotiate, and neither sees a link partner, also with the other end forced to 100BASE-TX. The cable and the Pi 4 port still need a check against a switch (docs/ethernet.md, "Direct cable to a Pi 4").
+
 ### Fixed
 - `rp1` builds against FreeBSD main: from `__FreeBSD_version` 1600005 the `bus_alloc_resource` method takes the rid by value, on 15.x by pointer. `rp1AllocResource()` takes the form of the tree it is built against. All seven modules build without a warning against 15.1, 15.2 and main (ee5d770b897d).
 

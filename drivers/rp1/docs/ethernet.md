@@ -128,6 +128,16 @@ Phase 5 on the Pi 5 (8 GiB), 15.1-RELEASE GENERIC, `rp1fan` running, cable to a 
 - Vector 6: 194 interrupts after link and DHCP, 99297 after the transfers.
 - 20 of 20 `kldunload rp1eth; kldload rp1eth` cycles, each with link at 1000 Mbit/s and a DHCP lease; after each unload GPIO32 reads 0 and the next attach finds `eth_cfg` as above; fan above 5900 RPM throughout; no panic.
 
+## Direct cable to a Pi 4
+
+The Pi 5 and a Pi 4 Model B (stock `genet(4)`, 15.1) joined by one cable get no link on either end, because neither PHY sees any signal from the other; `rp1eth` is not the cause. Measured 2026-12-14 with the PHY registers read through each MAC's `miibus` methods; all **[M]** unless marked.
+
+- Both ends find a BCM54213PE at address 1 (ID `600d 84a2`), so MDIO reaches the right PHY and the PHY is out of reset.
+- Both PHYs read the same: BMCR `0x1000` (autonegotiation on, not powered down, not isolated), BMSR `0x7949` (no link, autonegotiation not complete), ANAR `0x01e1`, 1000BASE-T control `0x0300`, ANLPAR `0x0000`, 1000BASE-T status `0x0000`, auxiliary status `0x1000`: no link partner page and no partner autonegotiation ability. Auto power-down is off on both (shadow `0x0a` data `0x001`).
+- Forcing one end to 100BASE-TX full duplex (BMCR `0x2100`), which sends idle symbols all the time, gives nothing on the other end, either way round.
+- `cgem0: could not retrieve pclk/hclk` does not matter here: the PHY links with its own clock, and with the same message the Pi 5 linked at 1000 Mbit/s to a switch (Board results).
+- **[U]** Cable or socket: the cable may be faulty, not seated, or not the one between these two ports, and the Pi 4 port has never shown a link. Check: each board alone to a switch with a known-good cable, then the two boards with that cable; the port LEDs show which end is dead.
+
 ## Open points
 
 | Point | Check |
