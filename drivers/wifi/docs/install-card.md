@@ -2,7 +2,7 @@
 
 A stock FreeBSD image has no driver for the Wi-Fi chip, so a board started from it has no Wi-Fi. This guide adds the `cywfm` module, the chip's firmware files and your network's name and passphrase to the card from another computer, running FreeBSD, Linux or Windows. No compiler is needed on the board: the module comes built from [release/](../release/README.md).
 
-Boards: Raspberry Pi 4 Model B and Raspberry Pi Zero 2 W. Image: FreeBSD 15.1-RELEASE arm64 `RPI`. Network: WPA2-PSK. The driver is built and tested on 15.1.
+Boards: Raspberry Pi 4 Model B, Raspberry Pi 5 Model B and Raspberry Pi Zero 2 W. Image: FreeBSD 15.1-RELEASE arm64 `RPI`. Network: WPA2-PSK. The driver is built and tested on 15.1.
 
 ## What your computer can do
 
@@ -26,13 +26,15 @@ Download `FreeBSD-15.1-RELEASE-arm64-aarch64-RPI.img.xz` and its checksum file f
 
 `dd` to the wrong device destroys that disk. Check the device name twice.
 
+The Pi 5 does not start from the stock image alone: it needs the boot files of a UEFI firmware for this board on the FAT partition before the first boot. [pi5.md](pi5.md), "What the board needs", lists them. The script then finds that partition's `config.txt` and leaves it as it is.
+
 ## 2. Get this repository
 
 `git clone` it, or download it as an archive and unpack it. The commands below run in its top directory. The host needs Internet access once: the firmware files are fetched from their original repository and checked against the SHA-256 sums in `tools/firmware.list`.
 
 ## 3. Put the driver and your network on the card
 
-`-b` is `pi4` or `zero2w`. The country is the two-letter code of where the board is used, in capitals. The passphrase is asked for and not shown.
+`-b` is `pi4`, `pi5` or `zero2w`. The country is the two-letter code of where the board is used, in capitals. The passphrase is asked for and not shown.
 
 ### FreeBSD
 
@@ -68,19 +70,19 @@ Then eject the card and go to step 4.
 
 ### What the scripts write
 
-- `cywfm/` on the FAT partition: `cywfm.ko`, `firmware/` (three files for the Pi 4, two for the Zero 2 W), `install.sh`, `SHA256` and `wifi.conf`.
+- `cywfm/` on the FAT partition: `cywfm.ko`, `firmware/` (three files for the Pi 4 and the Pi 5, two for the Zero 2 W), `install.sh`, `SHA256` and `wifi.conf`.
 - `wifi.conf` holds the network name, the passphrase **in clear text** and the country. `install.sh` deletes it after use. Until then, anyone with the card can read it.
-- Zero 2 W only: the line `dtoverlay=mmc` is removed from `config.txt`, with the stock file kept as `config.txt.cywfm-bak`. With that line the SD card sits on the only controller that reaches the Wi-Fi chip ([boards.md](boards.md#raspberry-pi-zero-2-w)). The Pi 4 needs no change.
+- Zero 2 W only: the line `dtoverlay=mmc` is removed from `config.txt`, with the stock file kept as `config.txt.cywfm-bak`. With that line the SD card sits on the only controller that reaches the Wi-Fi chip ([boards.md](boards.md#raspberry-pi-zero-2-w)). The Pi 4 and the Pi 5 need no change.
 
 ## 4. First login (Linux and Windows hosts)
 
 Log in on the board once, as `root` (password `root` in the stock image). Ways in:
 
-| Way | Pi 4 | Zero 2 W |
-| --- | --- | --- |
-| Ethernet cable and `ssh` | yes: the image asks for an address by DHCP and runs `sshd`. Log in as `freebsd` (password `freebsd`), then `su -` (password `root`); root cannot log in over `ssh` | no Ethernet port |
-| Serial console | yes, see "Serial console" below | yes, see "Serial console" below |
-| Screen and USB keyboard | yes | **unverified** here (mini HDMI, keyboard on the USB data port through an OTG adapter) |
+| Way | Pi 4 | Pi 5 | Zero 2 W |
+| --- | --- | --- | --- |
+| Ethernet cable and `ssh` | yes: the image asks for an address by DHCP and runs `sshd`. Log in as `freebsd` (password `freebsd`), then `su -` (password `root`); root cannot log in over `ssh` | no: the on-board Ethernet has no driver | no Ethernet port |
+| Serial console | yes, see "Serial console" below | **unverified** here | yes, see "Serial console" below |
+| Screen and USB keyboard | yes | yes | **unverified** here (mini HDMI, keyboard on the USB data port through an OTG adapter) |
 
 ### Serial console
 
@@ -121,7 +123,8 @@ Not joining? On the board: `sysctl hw.cywfm.stage` (`net80211` when the module i
 - `tools/prepare-card.ps1`: on Windows PowerShell 5.1 against a folder, both boards, with the download and with `-FirmwareDir`; the files it wrote matched their sums and `install.sh` was byte-identical to the source. On a real card (Windows, 16 GB card in a USB reader): the `RPI` image written raw and compared with the image afterwards, identical apart from the disk signature Windows adds to the first sector and the `System Volume Information` folder it creates on the FAT partition; Windows gave the FAT partition a drive letter by itself; the script, run as in step 3 for the Zero 2 W, wrote `cywfm/` and removed `dtoverlay=mmc`, which the stock `config.txt` does contain. These card checks were not repeated with the 15.1 image. The boot from that card and steps 4 and 5 on it: not run.
 - `make install`, `install-module`, `install-man` and the uninstall targets, and the manual page: `tests/test_man.sh` on Linux with a temporary `DESTDIR` and `mandoc -Tlint` (cross references to pages of a FreeBSD host not checked there). **Not run on FreeBSD:** the `kldxref` call of the install target, the compressed page in the `man(1)` search path, `man cywfm`.
 - The `rc.conf` lines are those of the boots in [boards.md](boards.md) (Zero 2 W, the released module) and [hardware.md](hardware.md) (Pi 4).
-- **Not run:** the whole guide on a freshly written card, on either board. The partition names in step 3 (`s1`, `s2a`), the mount point `/boot/efi`, the accounts and `sshd` come from the FreeBSD release scripts (read in source, not rechecked against 15.1) (`release/tools/arm.subr`, `release/arm64/RPI.conf`). The module file in `release/` is the one in `/boot/modules` of all three boards on 15.1; each boots from `rc.conf` onto Wi-Fi with it (measured, [release/README.md](../release/README.md)). Not run with a copy that `prepare-card` wrote to a card.
+- `-b pi5`: the Pi 5 case of `tests/test_card.sh`; the Pi 5 case of `tests/test_card_ps.ps1` is not run. A card prepared for the Pi 5 has not been booted.
+- **Not run:** the whole guide on a freshly written card, on any board. The partition names in step 3 (`s1`, `s2a`), the mount point `/boot/efi`, the accounts and `sshd` come from the FreeBSD release scripts (read in source, not rechecked against 15.1) (`release/tools/arm.subr`, `release/arm64/RPI.conf`). The module file in `release/` is the one in `/boot/modules` of all three boards on 15.1; each boots from `rc.conf` onto Wi-Fi with it (measured, [release/README.md](../release/README.md)). Not run with a copy that `prepare-card` wrote to a card.
 - Pi 4: read the warning about the interrupt shared with the SD card in the [README](../README.md) first.
 
 ## Undo

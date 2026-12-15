@@ -15,7 +15,7 @@ The passphrase is asked for, or taken from the environment variable
 CYWFM_PSK.
 
 .PARAMETER Board
-pi4 or zero2w.
+pi4, pi5 or zero2w.
 .PARAMETER Drive
 Drive letter of the card's FAT partition, as in E:
 .PARAMETER Ssid
@@ -32,7 +32,7 @@ cywfm.ko to use instead of the one in release\.
 powershell -ExecutionPolicy Bypass -File tools\prepare-card.ps1 -Board zero2w -Drive E: -Ssid MyNetwork -Country GB
 #>
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('pi4', 'zero2w')][string]$Board,
+    [Parameter(Mandatory = $true)][ValidateSet('pi4', 'pi5', 'zero2w')][string]$Board,
     [Parameter(Mandatory = $true)][string]$Drive,
     [Parameter(Mandatory = $true)][string]$Ssid,
     [string]$Country = '',
@@ -45,7 +45,9 @@ $tools = $PSScriptRoot
 $repo = Split-Path -Parent $tools
 $root = Split-Path -Parent (Split-Path -Parent $repo)
 $release = Join-Path $repo 'release\freebsd-15.1-arm64'
-$chip = @{ pi4 = '43455'; zero2w = '43436s' }[$Board]
+$chip = @{ pi4 = '43455'; pi5 = '43455'; zero2w = '43436s' }[$Board]
+# The firmware files carry the board's name; the Pi 5 has the Pi 4's chip.
+$fwBoard = @{ pi4 = 'raspberrypi,4-model-b'; pi5 = 'raspberrypi,5-model-b'; zero2w = 'raspberrypi,model-zero-2-w' }[$Board]
 $utf8 = New-Object System.Text.UTF8Encoding($false)   # no byte order mark
 if ($Country -cnotmatch '^([A-Z][A-Z])?$') { throw 'country must be two capital letters, as in GB' }
 
@@ -89,7 +91,7 @@ if (-not $FirmwareDir) {
     $commit = ($list | Where-Object { $_[0] -eq 'commit' })[1]
     $base = "https://raw.githubusercontent.com/RPi-Distro/firmware-nonfree/$commit/debian/added-firmware"
     foreach ($row in ($list | Where-Object { $_[0] -eq $chip })) {
-        $name = "brcmfmac$chip-sdio.$($row[1]).$($row[3])"
+        $name = "brcmfmac$chip-sdio.$fwBoard.$($row[3])"
         $part = Join-Path $FirmwareDir ".$name.part"
         $local = Join-Path (Join-Path $root 'firmware') $row[2]
         if (Test-Path -LiteralPath $local) {
@@ -105,9 +107,9 @@ if (-not $FirmwareDir) {
         Write-Host "ok $name"
     }
 }
-$firmware = @(Get-ChildItem -LiteralPath $FirmwareDir -Filter "brcmfmac$chip-sdio.*")
+$firmware = @(Get-ChildItem -LiteralPath $FirmwareDir -Filter "brcmfmac$chip-sdio.$fwBoard.*")
 if (-not ($firmware | Where-Object { $_.Name -like '*.bin' })) {
-    throw "no firmware of chip $chip in $FirmwareDir"
+    throw "no firmware of chip $chip for $fwBoard in $FirmwareDir"
 }
 
 $stage = Join-Path $fat 'cywfm'

@@ -9,7 +9,7 @@
 #   tools/prepare-card.sh -b board -m fat -s ssid [-c country] [-r root]
 #                         [-f dir] [-k module]
 #
-#   -b board    pi4 or zero2w
+#   -b board    pi4, pi5 or zero2w
 #   -m fat      mount point of the card's FAT partition (label EFI)
 #   -s ssid     name of the WPA2-PSK network
 #   -c country  two-letter country code, as in GB
@@ -31,6 +31,7 @@ TOOLS=$(cd "$(dirname "$0")" && pwd)
 REPO=$(dirname "$TOOLS")
 RELEASE=$REPO/release/freebsd-15.1-arm64
 BOARD=; FAT=; SSID=; COUNTRY=; ROOT=; FWDIR=; KO=
+fwBoard=
 
 die() {
 	echo "prepare-card.sh: $*" >&2
@@ -64,8 +65,10 @@ while getopts "b:c:f:k:m:r:s:" opt; do
 done
 
 case $BOARD in
-pi4) chip=43455 ;;
-zero2w) chip=43436s ;;
+# The firmware files carry the board's name; the Pi 5 has the Pi 4's chip.
+pi4) chip=43455; fwBoard=raspberrypi,4-model-b ;;
+pi5) chip=43455; fwBoard=raspberrypi,5-model-b ;;
+zero2w) chip=43436s; fwBoard=raspberrypi,model-zero-2-w ;;
 *) usage ;;
 esac
 [ -n "$FAT" ] && [ -n "$SSID" ] || usage
@@ -105,11 +108,11 @@ fi
 
 if [ -z "$FWDIR" ]; then
 	FWDIR=$REPO/../../firmware
-	sh "$REPO/../../common/fetch-firmware.sh" wifi -c "$chip" -d "$FWDIR"
+	sh "$REPO/../../common/fetch-firmware.sh" wifi -c "$chip" -d "$FWDIR" -b "$fwBoard"
 fi
 
 stage=$FAT/cywfm
-"$TOOLS/stage-card.sh" -k "$KO" -f "$FWDIR" -c "$chip" "$stage"
+"$TOOLS/stage-card.sh" -k "$KO" -f "$FWDIR" -c "$chip" -b "$fwBoard" "$stage"
 printf 'ssid=%s\npsk=%s\ncountry=%s\n' "$SSID" "$psk" "$COUNTRY" > "$stage/wifi.conf"
 echo "wrote $stage"
 

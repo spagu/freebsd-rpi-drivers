@@ -53,6 +53,9 @@ mkdir -p "$fw"
 for f in brcmfmac43455-sdio.raspberrypi,4-model-b.bin \
     brcmfmac43455-sdio.raspberrypi,4-model-b.clm_blob \
     brcmfmac43455-sdio.raspberrypi,4-model-b.txt \
+    brcmfmac43455-sdio.raspberrypi,5-model-b.bin \
+    brcmfmac43455-sdio.raspberrypi,5-model-b.clm_blob \
+    brcmfmac43455-sdio.raspberrypi,5-model-b.txt \
     brcmfmac43436s-sdio.raspberrypi,model-zero-2-w.bin \
     brcmfmac43436s-sdio.raspberrypi,model-zero-2-w.txt; do
 	echo "stand-in for $f" > "$fw/$f"
@@ -74,6 +77,18 @@ check "pi4: country" grep -qx 'country=GB' "$s/wifi.conf"
 check "pi4: config.txt keeps dtoverlay=mmc" grep -qx 'dtoverlay=mmc' "$WORK/pi4/config.txt"
 check "pi4: no config.txt copy" test ! -e "$WORK/pi4/config.txt.cywfm-bak"
 
+# Pi 5: the Pi 4's chip under the Pi 5's board name, config.txt untouched,
+# no Pi 4 file on the card although both sets are in the directory.
+card pi5
+check "pi5: runs" "$PREPARE" -b pi5 -m "$WORK/pi5" -s 'My Net' -c GB -f "$fw"
+s=$WORK/pi5/cywfm
+check "pi5: three firmware files" test "$(ls "$s/firmware" | wc -l)" -eq 3
+check "pi5: files named for the Pi 5" test "$(ls "$s/firmware" | grep -c 'raspberrypi,5-model-b')" -eq 3
+check "pi5: sums match" sumsMatch "$s"
+check "pi5: config.txt keeps dtoverlay=mmc" grep -qx 'dtoverlay=mmc' "$WORK/pi5/config.txt"
+check "pi5: no config.txt copy" test ! -e "$WORK/pi5/config.txt.cywfm-bak"
+check "pi4: no Pi 5 file on its card" test "$(ls "$WORK/pi4/cywfm/firmware" | grep -c 'raspberrypi,5-model-b')" -eq 0
+
 # Zero 2 W: its firmware, dtoverlay=mmc removed, copy kept, second run safe.
 card zero
 check "zero2w: runs" "$PREPARE" -b zero2w -m "$WORK/zero" -s Net -f "$fw"
@@ -91,6 +106,8 @@ refuses "unknown board" "$PREPARE" -b pi9 -m "$WORK/bad" -s Net -f "$fw"
 refuses "no ssid" "$PREPARE" -b pi4 -m "$WORK/bad" -f "$fw"
 refuses "not a card" "$PREPARE" -b pi4 -m "$WORK/fw" -s Net -f "$fw"
 refuses "country in small letters" "$PREPARE" -b pi4 -m "$WORK/bad" -s Net -c gb -f "$fw"
+mkdir -p "$WORK/fw4"; cp "$fw"/*4-model-b* "$WORK/fw4/"
+refuses "pi5 with only the Pi 4's files" "$PREPARE" -b pi5 -m "$WORK/bad" -s Net -f "$WORK/fw4"
 refuses "no firmware in the directory" "$PREPARE" -b pi4 -m "$WORK/bad" -s Net -f "$WORK/bad"
 refuses "missing module" "$PREPARE" -b pi4 -m "$WORK/bad" -s Net -f "$fw" -k "$WORK/none.ko"
 refuses "root that is no root" "$PREPARE" -b pi4 -m "$WORK/bad" -s Net -f "$fw" -r "$WORK/fw"
