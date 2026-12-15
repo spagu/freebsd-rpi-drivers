@@ -6,13 +6,14 @@ All notable changes to this project will be documented in this file.
 
 ### Tested
 - Pi 4, access point on 40 and 80 MHz and on DFS channel 52 (1.0.0, GB, no client): chanspec `0xd826`, `0xe02a` and `0xe32a` sent and read back; the firmware ran the 61 s channel availability check itself and reported the channel in service; `bw_cap`, `chanspecs`, `per_chan_info`, `dfs_status` and `rxchain` read (`docs/boards.md`, `docs/hostap-test-plan.md`, `docs/hostap-wide-dfs.md`, `docs/hostap-dfs.md`). A client on 5 GHz has not joined.
-- 1.0.0 loaded at boot on the Pi 3 B, Zero 2 W, Pi 4 and Pi 5 and reloaded by hand. The chip's own address stays on the Pi 3 B, Zero 2 W and Pi 4 (`hw.cywfm.mac_source` `chip`); the Pi 5 takes the board address and a new lease. One unload on the Pi 3 B ended in a kernel panic (`docs/boards.md`).
+- 1.0.0 loaded at boot on the Pi 3 B, Zero 2 W, Pi 4 and Pi 5 and reloaded by hand. The chip's own address stays on the Pi 3 B, Zero 2 W and Pi 4 (`hw.cywfm.mac_source` `chip`); the Pi 5 takes the board address and a new lease. The kernel panic at one unload on the Pi 3 B is the FreeBSD 15.1 `ip6_output()` panic on removing `wlan0`, not the module: reproduced in the first cycle with a UDP socket bound to the interface's IPv6 address, none in 50 cycles of the 1.0.0 run's script, and none in 50 cycles with the bound socket and `net.route.algo.inet6.algo=radix6`. The module is unchanged (`docs/boards.md`).
 - Pi 4: the NVRAM default address did not come up in 28 loads with `hw.cywfm.monitor` 1 (`docs/mac-address.md`).
 
 ### Added
 - **`tools/dfs-wide-check.sh`**: the DFS and wide channel checks on a board that has only its Wi-Fi link: a start on channel 52 or on 40 and 80 MHz channels from a detached script, a dead-man that restores the station, firmware reads and the log.
 
 ### Changed
+- **README and cywfm(4) tell IPv6 users to set `net.route.algo.inet6.algo=radix6`** in `/etc/sysctl.conf`; it avoids the kernel panic above.
 - **`patches/bcm2835_sdhci-shared-irq.patch`** replaces `bcm2835_sdhci-shared-irq.diff`: the same change as a `git format-patch` commit against FreeBSD `main`, as FreeBSD Bugzilla asks for. It still applies to 15.1 with `patch -p1`.
 - **The documents no longer use Linux as a source.** About 200 facts in 14 files of `docs/` were marked as read in the Linux driver. Each one now cites another source (OpenBSD, the vendor's host driver header, the FreeBSD tree, or this driver's code together with a run on a board), is marked unverified with the check that settles it, or is gone when nothing in the module depends on it. Linux function and file names went with them, and two comments in `driver/cywfm_glomrx.c`. No code change.
 

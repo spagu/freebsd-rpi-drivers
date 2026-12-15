@@ -89,6 +89,8 @@ ifconfig_wlan0="WPA DHCP"
 
 Your network goes into `/etc/wpa_supplicant.conf`, mode 0600.
 
+With IPv6 on, also put `net.route.algo.inet6.algo=radix6` into `/etc/sysctl.conf`. Without it, FreeBSD 15.1 can panic when `wlan0` is destroyed or the module unloaded ([limits](docs/limits.md)).
+
 ## Features
 
 Each item has run on a tested board.

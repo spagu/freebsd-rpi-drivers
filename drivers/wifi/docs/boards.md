@@ -412,7 +412,7 @@ Measured on the board, serial console listening:
 - The same with `sysctl net.route.algo.inet6.algo=radix6`, the algorithm that reads the routing table itself: 12 of 12 removals, no panic.
 - Without a bound socket nothing panicked: 300 create and destroy cycles of a `tap` interface under a stream from an unbound socket, and 19 removals of `wlan0` under such a stream.
 
-So any interface removed on FreeBSD 15.1 while a bound IPv6 UDP socket still sends can end this way; `cywfm` is only the interface that was being removed. Why the first 80 cycles did not show it was not established; they ran before the card started the module at boot. `sysctl net.route.algo.inet6.algo=radix6` avoided it in the 12 removals above and was not tried under `tools/reload-test.sh`. The card has `ipv6_enable="YES"` in `rc.conf`.
+So any interface removed on FreeBSD 15.1 while a bound IPv6 UDP socket still sends can end this way; `cywfm` is only the interface that was being removed. Why the first 80 cycles did not show it was not established; they ran before the card started the module at boot. `sysctl net.route.algo.inet6.algo=radix6` avoided it in the 12 removals above and in 50 unload and load cycles of the 1.0.0 module ([below](#pi-3-model-b-the-unload-panic-of-100)). The card has `ipv6_enable="YES"` in `rc.conf`.
 
 On FreeBSD `main` the per-interface IPv6 data has since moved from `if_afdata` to an `if_inet6` pointer, and `in6_ifstat_inc()` there still uses it without a check (read in `sys/netinet6/in6_var.h` on `main`; not run). FreeBSD bug 279653, a page fault in `in6_selecthlim()`, is a report of the same kind; a report for this path was not found.
 
@@ -472,6 +472,17 @@ Pi 3 Model B Rev 1.2 (15.1-RELEASE-p7, GENERIC, `mmcbr`), module `0.22.21-t98` b
 - **Frames without a signal.** A 60 s capture on channel 1 (the own access point's channel) with `tcpdump -y IEEE802_11_RADIO -w`: 7197 frames, 0 dropped by the kernel; 472 had no `dBm signal` and 6725 had one. `mon.no_signal` rose by 472, equal to the capture count; `mon.signal` rose by 6736 and `mon.delivered` by 7208 (11 more than the capture; frames before the capture start or unread at its end, inferred, not settled). All 472 frames are QoS data (type 2, subtype 8), unicast and protected: ToDS 48, FromDS 424, retry flag on 216 (46%). For comparison, 509 unicast QoS data frames with a signal: retry on 67 (13%), ToDS 248, FromDS 261. Bytes 2-3 of the 802.11 header were 0 in 7197 of 7197 frames, those with a signal included, because the driver zeroes them in the copy for net80211; the capture therefore cannot show what the firmware wrote there ([monitor-mode.md](monitor-mode.md), 8.3).
 - **`-23:-23` at a cold start.** Three restarts of the board with the boot module `0.22.18-t95` (it has neither the counter nor the debug line); the list was read without an own scan right after `ssh` returned, at +300 s and at +900 s. In 9 of 9 reads every row of `ifconfig -v wlan0 list scan` had S:N `-23:-23` (3 rows, 5 rows after the second restart), with `hw.cywfm.scans` 1 (the join scan only), `link_noise` -92 and `link_rssi` -71 to -74. After a module reload it showed in 0 of 5 scans of this run. So it reproduces at every cold start with the boot module and not after a reload. The record behind it was not seen: that needs a module with the debug line loaded at boot, which was not run. The cause is open.
 - **Not run:** 5 GHz, DFS and wide channels (the board has no 5 GHz radio), the `sdiob` build.
+
+### Pi 3 Model B: the unload panic of `1.0.0`
+
+One of 10 unloads of the release module ended in `Fatal data abort` after `radio down` and `multicast filter: 0 groups`. The syslog copy of that panic kept the registers up to `sp`, not `pc`, `lr` or the stack. It is the kernel's `ip6_output()` panic of the [section above](#raspberry-pi-3-model-b):
+
+- **Recording.** The card has one UFS slice and no swap, so there is no dump device, and GENERIC has no DDB for a text dump. What is kept is the register dump that `syslogd` reads before the panic stops the other CPUs. With `kern.log_wakeups_per_second=100` (default 5) it kept one more line, `lr`. `debug.debugger_on_panic=0` and `kern.panic_reboot_wait_time` 15: the board restarted by itself and rejoined Wi-Fi about 90 s after a restart. **[M]**
+- **Default IPv6 lookup (`radix6_lockless`), 50 cycles** of `service netif stop wlan0`, destroy, `kldunload`, `kldload`, `service netif restart` and a ping, as in the 1.0.0 run: 50 of 50 clean, 50 of 50 pings, no panic. `ntpd` had its IPv6 sockets bound to the addresses of `wlan0`. **[M]**
+- **Same cycle with a UDP socket bound to the global IPv6 address of `wlan0` sending every 300 µs:** panic in the first cycle, after `radio down`. `lr` resolves to `ip6_output.c:757`, the return from `fib6_lookup()`, with `addr2line` on the board's kernel debug file. The registers match the 1.0.0 panic: `x2` is `rn_zeros`, `rn_ones` is in a register, `x9` `0x30080fe`, `x28` `0x40` (`IP_NODEFAULTFLOWID`) and the same frame layout. **[M]**
+- **`net.route.algo.inet6.algo=radix6`, the same cycle with the bound sender, 50 cycles:** 50 of 50 clean, 50 of 50 joins with an IPv4 and a global IPv6 address, 50 `net80211 device detached` lines, no panic. The board keeps this setting in `/etc/sysctl.conf`. **[M]**
+
+The module's unload path (`cywfmStop()`, `cywfmWlDetach()`, `cywfmWlVapDelete()`), its task queues and the multicast update were read for a pointer kept past a free. Each task is drained after `ieee80211_ifdetach()`, the vap leaves `ic_vaps` under the com lock before it is freed, and `cywfmMcastUpdate()` keeps no vap pointer. None was found, and the module is unchanged.
 
 ### Pi 3 Model B: IPv6 as a station (`0.22.18-t95`)
 
@@ -582,7 +593,7 @@ The summary line appeared once per load with debug 1 on the Zero 2 W and the Pi 
 
 The release module (`hw.cywfm.version` 1.0.0, SHA-256 `3b546a12...`) on FreeBSD 15.1-RELEASE-p7 and -p8, GENERIC, started at boot from `/boot/modules` on the Pi 3 Model B, Zero 2 W, Pi 4 and Pi 5. Every board joined its network.
 
-- **Reload.** Pi 3 B 10 unload and load cycles with the network, Zero 2 W 3 of 3, Pi 4 28 with `hw.cywfm.monitor` 1, Pi 5 3 of 3. One unload on the Pi 3 B ended in a kernel panic, a fatal data abort after the radio went down (`radio down`, `multicast filter: 0 groups`), 1 of 10; the board restarted and came back with the module loaded. The panic message and trace were not kept, so the cause is open.
+- **Reload.** Pi 3 B 10 unload and load cycles with the network, Zero 2 W 3 of 3, Pi 4 28 with `hw.cywfm.monitor` 1, Pi 5 3 of 3. One unload on the Pi 3 B ended in a kernel panic, a fatal data abort after the radio went down (`radio down`, `multicast filter: 0 groups`), 1 of 10; the board restarted and came back with the module loaded. It is the FreeBSD 15.1 `ip6_output()` panic on removing `wlan0` ([Pi 3 B, below](#pi-3-model-b-the-unload-panic-of-100)), not a fault of the module.
 - **Address.** Pi 3 B, Zero 2 W and Pi 4 keep the chip's own address (`hw.cywfm.mac_source` `chip`); the Pi 5 takes the board address ([mac-address.md](mac-address.md)).
 
 ## Reporting a run on another board
