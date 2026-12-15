@@ -11,11 +11,11 @@
 | Four instances reach bank 0 (I2C0 to I2C3) | **[R]** RP1 datasheet, section 3.5 and [gpio.md](gpio.md) |
 | `clk_sys` is "typically 200MHz" | **[R]** RP1 datasheet, section 2.5.2; on the board 200 MHz **[M]** ([clocks.md](clocks.md)) |
 | The register layout is the DesignWare one `ig4_reg.h` has (`IC_CON` 0, `SS_SCL_HCNT` `0x14`, `IC_ENABLE` `0x6c`, `IC_ENABLE_STATUS` `0x9c`, `COMP_VER` `0xf8`); the RP1 datasheet lists no register table of the block | **[M]** for the identification words: before any attach all seven blocks read `COMP_PARAM1` (`0xf4`) `0x001f1fea`, `COMP_VER` (`0xf8`) `0x3230322a` ("202*", v2.02) and `COMP_TYPE` (`0xfc`) `0x44570140`, the value `ig4_reg.h` names `IG4_COMP_TYPE`; with `ig4_reg.h`'s fields `COMP_PARAM1` gives 32-entry transmit and receive FIFOs, fast mode as highest speed and 32-bit data **[M]**. The other offsets are exercised by the transfers under "Board results" |
-| `ig4iic` drives plain DesignWare blocks as `IG4_EMAG`: no extra registers, `ic_clock_rate` 100 MHz | **[R]** `sys/dev/ichiic/ig4_iic.c:92-94`, `ig4_var.h` (`IG4_HAS_ADDREGS`) |
+| `ig4iic` drives plain DesignWare blocks as `IG4_EMAG`: no extra registers, `ic_clock_rate` 100 MHz | **[R]** `sys/dev/ichiic/ig4_iic.c:90-92`, `ig4_var.h` (`IG4_HAS_ADDREGS`) |
 
 ## Route: the core inside rp1iic.ko
 
-`ig4.ko` exports no symbols (`sys/modules/i2c/controllers/ichiic/Makefile`, `sys/conf/kmod.mk:9-12`), so a front-end cannot call `ig4iic_attach`. `ig4` is also not in GENERIC (`sys/conf/files:1807-1809` optional). The route that needs no kernel rebuild and no patch: `rp1iic.ko` contains the core.
+`ig4.ko` exports no symbols (`sys/modules/i2c/controllers/ichiic/Makefile`, `sys/conf/kmod.mk:9-12`), so a front-end cannot call `ig4iic_attach`. `ig4` is also not in GENERIC (`sys/conf/files:1853-1855` optional). The route that needs no kernel rebuild and no patch: `rp1iic.ko` contains the core.
 
 - `driver/rp1iic/rp1iic_core.c` is one line of substance: `#include <dev/ichiic/ig4_iic.c>`. The file from `${SYSDIR}` is used unmodified; including it, not listing it in `SRCS`, is what lets `rp1iicCoreKeepTimings()` set the core's static `ig4_timings` (below).
 - `rp1iic.c` is the front-end, patterned on `ig4_acpi.c`: probe, attach, detach, suspend, resume, the `bus_generic_*` resource methods and the three `iicbus_*` methods of the core.
@@ -25,12 +25,12 @@
 
 ## Clock and SCL timing
 
-`ig4iic_get_config` replaces the SCL counts found in the controller with counts computed for `ic_clock_rate` of the version, 100 MHz for `IG4_EMAG` (`ig4_iic.c:861-871`, `ig4iic_clk_params` `:747-795`), unless `ig4_timings` is 2 or 3. RP1's `ic_clk` is `clk_sys`, typically 200 MHz, so the stock counts give a bus twice as fast as asked: about 200 kHz in standard mode and about 800 kHz in fast mode, above the 400 kHz limit. Neither the version table (static, `const`) nor `ic_clock_rate` can be set from outside, and `debug.ig4_timings` is `CTLFLAG_RDTUN`. What the core offers for this case is `ig4_timings` 3, "do not change": it reads the counts and the speed from the controller and writes them back (`ig4_iic.c:827-849,974-989`).
+`ig4iic_get_config` replaces the SCL counts found in the controller with counts computed for `ic_clock_rate` of the version, 100 MHz for `IG4_EMAG` (`ig4_iic.c:867-878`, `ig4iic_clk_params` `:756-798`), unless `ig4_timings` is 2 or 3. RP1's `ic_clk` is `clk_sys`, typically 200 MHz, so the stock counts give a bus twice as fast as asked: about 200 kHz in standard mode and about 800 kHz in fast mode, above the 400 kHz limit. Neither the version table (static, `const`) nor `ic_clock_rate` can be set from outside, and `debug.ig4_timings` is `CTLFLAG_RDTUN`. What the core offers for this case is `ig4_timings` 3, "do not change": it reads the counts and the speed from the controller and writes them back (`ig4_iic.c:840-856, 1021-1027,974-989`).
 
 So the front-end, before `ig4iic_attach`:
 
 1. Takes `clk_sys` from `rp1ClockRate(dev, RP1_CLK_SYS)`, or 200 MHz when rp1 has no rate (a line on the console says so), **[U]**.
-2. Computes the standard and fast counts with the core's own formulas and times, in Hz instead of MHz (`rp1iicTiming`): `HCNT = cycles(tHIGH + tf) - 3`, `LCNT = cycles(tLOW + tf) - 1`, with tHIGH/tLOW/tf 4000/4700/300 ns standard and 600/1300/300 ns fast (`ig4_iic.c:76-81,777-781`). At 100 MHz it gives the values `IG4_EMAG` gets (427/499 and 87/159, tested). At 200 MHz: standard 857/999, fast 177/319. It refuses a clock for which a count leaves 1 to 65535.
+2. Computes the standard and fast counts with the core's own formulas and times, in Hz instead of MHz (`rp1iicTiming`): `HCNT = cycles(tHIGH + tf) - 3`, `LCNT = cycles(tLOW + tf) - 1`, with tHIGH/tLOW/tf 4000/4700/300 ns standard and 600/1300/300 ns fast (`ig4_iic.c:79-84,777-781`). At 100 MHz it gives the values `IG4_EMAG` gets (427/499 and 87/159, tested). At 200 MHz: standard 857/999, fast 177/319. It refuses a clock for which a count leaves 1 to 65535.
 3. Disables the block (`IC_ENABLE` 0, waits for `IC_ENABLE_STATUS`), writes the four counts and `IC_CON` (master, slave disabled, restart enabled, the speed).
 4. Sets `ig4_timings` to 3 (`rp1iicCoreKeepTimings`). Only this module's copy of the core exists, so `debug.ig4_timings` reads 3 while `rp1iic` is loaded.
 
@@ -40,7 +40,7 @@ Kernel-independent logic is `rp1iic_logic.c` (instance and speed checks, clock f
 
 ## Interrupt
 
-The core needs an interrupt resource and sets up its filter in `ig4iic_attach` (`ig4_iic.c:1062-1074`). `rp1iic` allocates IRQ rid 0 shareable through `rp1`. If the allocation fails, attach fails and is unwound. If only the setup fails (for example `rp1` without `PINT`), the core still attaches `iicbus` and returns the error (`ig4_iic.c`, `ig4iic_attach`); `rp1iic` tries the vector once before, and when that trial failed and `iicbus` is attached it keeps the attach and prints "no interrupt (errno); transfers poll". Any other failure of the core leaves `iicbus` unattached and fails the attach. If the vector is set up but never fires, the core waits in 10 ms slices and works at about 100 waits per second (`ig4_iic.c:312-319`); transfers are then slow but correct. There is no separate polled mode of the front-end. Whether the vector fires is check C1 of [interrupts.md](interrupts.md), **[U]**.
+The core needs an interrupt resource and sets up its filter in `ig4iic_attach` (`ig4_iic.c:1109-1114`). `rp1iic` allocates IRQ rid 0 shareable through `rp1`. If the allocation fails, attach fails and is unwound. If only the setup fails (for example `rp1` without `PINT`), the core still attaches `iicbus` and returns the error (`ig4_iic.c`, `ig4iic_attach`); `rp1iic` tries the vector once before, and when that trial failed and `iicbus` is attached it keeps the attach and prints "no interrupt (errno); transfers poll". Any other failure of the core leaves `iicbus` unattached and fails the attach. If the vector is set up but never fires, the core waits in 10 ms slices and works at about 100 waits per second (`ig4_iic.c:316-326`); transfers are then slow but correct. There is no separate polled mode of the front-end. Whether the vector fires is check C1 of [interrupts.md](interrupts.md), **[U]**.
 
 ## Attach and detach
 
