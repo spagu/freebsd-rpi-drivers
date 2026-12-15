@@ -141,24 +141,9 @@ run() {
 	out=$(PATH="$bin:$PATH" sh "$tool" "$@" 2>&1) || rc=$?
 }
 
-# check <name> <want rc> [<line that must be in the output>...]
-check() {
-	name=$1 want=$2
-	shift 2
-	ok=1
-	[ "$rc" -eq "$want" ] || { ok=0; echo "     rc $rc, want $want"; }
-	for line in "$@"; do
-		printf '%s\n' "$out" | grep -qF -- "$line" ||
-		    { ok=0; echo "     missing: $line"; }
-	done
-	if [ $ok -eq 1 ]; then
-		echo "ok   $name"
-	else
-		echo "FAIL $name"
-		printf '%s\n' "$out" | sed 's/^/     | /'
-		fail=1
-	fi
-}
+# check <name> <want rc> [<line>...]: lib.sh
+# shellcheck source=lib.sh
+. "$here/lib.sh"
 
 # clean <name>: nothing of ours loaded, kenv empty, only cgem0 touched.
 clean() {
