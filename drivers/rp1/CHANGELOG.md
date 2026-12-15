@@ -11,6 +11,11 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - `rp1` builds against FreeBSD main: from `__FreeBSD_version` 1600005 the `bus_alloc_resource` method takes the rid by value, on 15.x by pointer. `rp1AllocResource()` takes the form of the tree it is built against. All seven modules build without a warning against 15.1, 15.2 and main (ee5d770b897d).
 
+### Changed
+- The five tool tests (`test_ethcheck.sh`, `test_loadcycle.sh`, `test_ledcheck.sh`, `test_spisweep.sh`, `test_iiccheck.sh`) share `check()` from `tests/lib.sh`.
+- `docs/i2c.md` and `docs/freebsd.md` cite the line numbers of `ig4_iic.c`, `ig4_acpi.c` and `sys/conf/files` of FreeBSD main.
+
+
 ## [1.0.0] - 2026-12-14
 
 The driver moved to the shared version of the repository (`VERSION` at the top, `1.0.0`, from `0.2.0`). Every module carries it as `rpi-drivers-version=1.0.0`. `RP1_BUS_VERSION` (3) and `RP1PWM_VERSION` (1) are interface numbers of the kernel module dependencies, not the driver version, and stay as they are.

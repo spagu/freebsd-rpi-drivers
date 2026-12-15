@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - **`patches/` left the repository.** Nothing in the build used it. The fixes in it are filed with FreeBSD: RNG source [PR 301946](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301946), PWM clock of the Pi 4 [PR 301948](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301948), PWM unload on the Pi 3 B [PR 301949](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301949). The changes that would let `rpiwdog` and `rpirng` reuse the tree's register code are not filed yet. The documents link the PRs.
+- `docs/modules.md`: the two `clk_fixed2` lines seen with `rpiauxspi` come from the disabled `cam0_clk` and `cam1_clk` nodes of the firmware device tree, not from the module.
 
 ## [1.0.0] - 2026-12-14
 

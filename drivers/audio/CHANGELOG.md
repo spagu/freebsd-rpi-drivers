@@ -10,12 +10,16 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - `tools/play-test.sh` (and the tone step of `tools/boot-check.sh -p`) names issue #3 when `melody` fails on a kernel whose `vchiq` has none of the patches, such as the stock armv7 kernel of the Pi 2 B. There the VideoCore can miss the doorbell of a queued write and stop taking samples, and the blocking `write` returns `EAGAIN` after `hw.snd.timeout` seconds. Measured again on the Pi 2 B with 15.2-RELEASE: 9 of 32 tones played to the end (`docs/background.md`).
 - `tools/prepare-src.sh` refuses a FreeBSD 16 (main) tree with a message: main has its own 64-bit VCHIQ, which the patches do not apply to (`docs/upstream.md`).
+- `shellcheck tools/*.sh tests/*.sh` runs clean: `.shellcheckrc` (POSIX sh, follows sourced files), `# shellcheck source=` directives, and one `disable` line in each sourced file for variables its caller sets.
 
 ### Fixed
 - `tools/boot-check.sh` counts a driver built into the kernel as loaded (armv7: `vchiq` and `bcm2835_audio`; `kldstat -m simplebus/vchiq` and `vchiq/bcm2835_audio`). Before, it reported "bcm2835_audio loaded" as failed there. A driver that is neither a file nor a module still fails.
 - `tools/play-test.sh` and `tools/cycle-test.sh` build `tools/melody` with the new Makefile target `make melody` when it is missing (`tools/melody-lib.sh`), and stop with status 69 and the name of the target when that fails. Before, they ended with status 127 on a fresh checkout.
 - `tools/cycle-test.sh` stops with status 69 when the driver is built into the kernel. Before, `refuse` detached `vchiq0` on the Pi 2 B, which a reboot was needed to bring back.
 - A failed `tools/prepare-src.sh` now stops the build. Before, `make` went on and compiled whatever an earlier run had left in `driver/src`.
+
+### Added
+- `tools/cycle-test.sh builtin`: for a driver built into the kernel (armv7). Checks that `vchiq` and the sound module (`-m`) are built in and that `kldunload` and `kldunload -f` of each fail; it does no `devctl detach`. The other modes still stop with status 69 there. Host tests.
 
 ## [1.0.0] - 2026-12-14
 

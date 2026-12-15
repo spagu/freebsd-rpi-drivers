@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck disable=SC2034 # rc and out are read by check() in lib.sh
 # Host test of tools/loadcycle.sh: the real script runs against fake
 # kldload, kldunload, kldstat, devinfo, dmesg and sysctl commands placed
 # first in PATH.  The stubs keep their state in $LC_STATE and are steered

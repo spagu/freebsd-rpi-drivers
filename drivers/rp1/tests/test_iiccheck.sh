@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck disable=SC2034 # rc and out are read by check() in lib.sh
 # Host test of tools/iiccheck.sh: the real script runs against fake
 # kldload, kldunload, kldstat, kenv, sysctl, i2c and date commands placed
 # first in PATH.  State lives in $II_STATE (loaded modules, kenv, pin

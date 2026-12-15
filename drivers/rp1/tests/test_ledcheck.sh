@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck disable=SC2034 # rc and out are read by check() in lib.sh
 # Host test of tools/ledcheck.sh: the real script runs against fake kenv,
 # kldload, kldunload, kldstat, gpioctl, dmesg, sysctl and sleep commands
 # placed first in PATH, with LEDDIR and GPIOCDIR pointing at temp

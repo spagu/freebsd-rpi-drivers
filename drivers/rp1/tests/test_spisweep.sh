@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck disable=SC2034 # rc and out are read by check() in lib.sh
 # Host test of tools/spisweep.sh: the real script runs against fake
 # kldstat, sysctl and spilb commands (spilb through -s).  The model: the
 # jumper is there, and at 100 MHz a run passes when the current

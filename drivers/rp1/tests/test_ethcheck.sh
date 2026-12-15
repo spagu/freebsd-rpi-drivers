@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck disable=SC2034 # rc and out are read by check() in lib.sh
 # Host test of tools/ethcheck.sh: the real script runs against fake
 # kldload, kldunload, kldstat, kenv, ifconfig, dmesg, route, sysrc,
 # sysctl and sleep commands placed first in PATH.  State lives in
