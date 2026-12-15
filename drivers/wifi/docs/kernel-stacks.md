@@ -40,7 +40,7 @@ Against:
 - The module does work that belongs to the kernel (its own SDIO layer, pins, power, a filter inside another driver's register access). That code depends on details of `sdhci_bcm` and can break with a release that changes them.
 - Polling instead of an interrupt: latency of up to one poll interval, and a thread that wakes 100 times a second.
 - 64-byte commands for memory access and no block size other than 512.
-- Not a form in which the driver could enter FreeBSD's source tree (a judgement, not an answer from the project; the question is part of [the letter](freebsd-wireless-letter.md)).
+- Not a form in which the driver could enter FreeBSD's source tree (a judgement, not an answer from the project).
 
 ## MMCCAM
 

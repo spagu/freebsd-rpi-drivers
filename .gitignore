@@ -1,5 +1,6 @@
 # Draft reports for the FreeBSD project, kept outside the repository
 /freebsd-reports/
+/drivers/wifi/docs/freebsd-wireless-letter.md
 
 # Plans for later sessions, kept outside the repository
 /BACKLOG.md
