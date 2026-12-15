@@ -12,6 +12,7 @@ Changes to the repository as a whole. Each driver has its own changelog in its d
 
 - Sponsor links: `.github/FUNDING.yml` and a Support section in the README.
 - `tools/drivers.sh build|install` stops with a message naming `SYSDIR` when the kernel source tree is another FreeBSD release than the running kernel (`uname -K`). The README build section explains how to check and set `SYSDIR`.
+- `common/srctree.mk`, included by `common/version.mk` and so by every module Makefile: a build started in a driver directory stops with a message naming `SYSDIR` when the kernel source tree is another release than the running kernel, as `tools/drivers.sh` does. BSD make only.
 - `tools/drivers.sh -k`: go on after a failed driver, list every failure at the end, exit 1.
 
 ### Changed

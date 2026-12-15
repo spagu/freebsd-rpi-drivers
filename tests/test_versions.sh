@@ -66,6 +66,7 @@ ${CC:-cc} -c -Wall -Wextra -Werror -DRPI_VERSION="\"$version\"" -o "$work/v.o" c
 check "object holds rpi-drivers-version=$version" grep -aq "rpi-drivers-version=$version" "$work/v.o"
 check "version.mk reads VERSION and adds rpi_version.c" sh -c \
     "grep -q 'VERSION' common/version.mk && grep -q 'rpi_version.c' common/version.mk"
+check "version.mk includes srctree.mk" grep -q '^\.include "${.PARSEDIR}/srctree.mk"' common/version.mk
 check "rpi_version.c has no number" sh -c "! grep -E '[0-9]+\.[0-9]+\.[0-9]+' common/rpi_version.c"
 
 echo "Versions: $passed passed, $failed failed (VERSION $version)"

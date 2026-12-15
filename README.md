@@ -34,7 +34,7 @@ make fan                   # build one driver
 
 `BOARD` is `pi5`, `pi4`, `pi3`, `zero2w` or `pi2`; without it, every driver is built. `make -j4` works. Modules are not loaded by `make install`: each driver's README says how to load and set it up.
 
-The kernel tree must be the release of the running kernel. Compare `uname -K` with `grep '#define __FreeBSD_version' /usr/src/sys/sys/param.h`: the first four digits (release) must agree. If `/usr/src` holds another release, point the build at the right tree with `make SYSDIR=/path/to/src/sys`. `make` and `tools/drivers.sh` stop with a message naming `SYSDIR` when the release differs; building a single driver directly in its directory (`cd drivers/fan && make SYSDIR=...`) does not check.
+The kernel tree must be the release of the running kernel. Compare `uname -K` with `grep '#define __FreeBSD_version' /usr/src/sys/sys/param.h`: the first four digits (release) must agree. If `/usr/src` holds another release, point the build at the right tree with `make SYSDIR=/path/to/src/sys`. `make`, `tools/drivers.sh` and a build started in a driver directory (`cd drivers/fan && make SYSDIR=...`) stop with a message naming `SYSDIR` when the release differs.
 
 `make test` runs the host tests, also on other systems.
 
