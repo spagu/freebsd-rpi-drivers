@@ -88,6 +88,7 @@ goHome() {
 	sh "$HERE/hostap-test.sh" home -c "$homeCountry" -m "$module" >> "$log" 2>&1
 	rc=$?
 	touch "$doneFile"
+	pkill -P "$(cat "$deadFile" 2>/dev/null)" 2>/dev/null
 	kill "$(cat "$deadFile" 2>/dev/null)" 2>/dev/null
 	kill "$(cat "$deadFile.sup" 2>/dev/null)" 2>/dev/null
 	say "end: home rc $rc, ap_wide $(get ap_wide), module $(get version)"
