@@ -1,6 +1,6 @@
 # Access point mode: DFS channels (part 2)
 
-How the access point of `cywfm` runs on the 5 GHz channels that need radar detection (DFS: 52-64 and 100-144) on the CYW43455 (Pi 4, Pi 5). Wide channels, chanspecs and the channel table are in the first part, [hostap-wide-dfs.md](hostap-wide-dfs.md), which also defines the marks **[O] [H] [S] [R] [U]**. The Zero 2 W has no 5 GHz band and is not concerned. The code was compiled on the Pi 4 (FreeBSD 15.1, 0 errors, 0 warnings) and ran there as an access point on channel 52 without a client (marks **[M]**, [boards.md](boards.md), "Pi 4: DFS and wide access point channels"); the first minute as seen from a client is open.
+How the access point of `cywfm` runs on the 5 GHz channels that need radar detection (DFS: 52-64 and 100-144) on the CYW43455 (Pi 4, Pi 5). Wide channels, chanspecs and the channel table are in the first part, [hostap-wide-dfs.md](hostap-wide-dfs.md), which also defines the marks **[O] [H] [S] [R] [U]**. The Zero 2 W has no 5 GHz band and is not concerned. The code was compiled on the Pi 4 (FreeBSD 15.1, 0 errors, 0 warnings) and ran there as an access point on channels 52 and 52:vht/80, with the Pi 5 as a 5 GHz station (marks **[M]**, [boards.md](boards.md), "Pi 4: DFS and wide access point channels").
 
 **Decision (project owner).** Regulatory behaviour belongs to the firmware: the chip's firmware and its regulatory data (CLM) are the certified layer. The driver adds no prohibition of its own on top of the firmware, has no switch that turns DFS on or off, and forces nothing past it. It only passes the country (`hw.cywfm.country` or `ifconfig wlan0 country`, as before) and follows what the firmware reports.
 
@@ -36,7 +36,7 @@ How the access point of `cywfm` runs on the 5 GHz channels that need radar detec
 | which channels are allowed in the country, which are radar or passive | the firmware (CLM, `chanspecs`, `per_chan_info`); the operator sets the country |
 | channel availability check (CAC), its length per domain | the firmware **[M]** (61 s on 52, GB) |
 | radar detection, the non-occupancy list, channel moves | the firmware **[U]** |
-| beacons and probe responses, and silence during CAC | the firmware (silence seen from a client: **[U]**) |
+| beacons and probe responses, and silence during CAC | the firmware **[M]** (no beacon seen by a client during the 61 s) |
 | the host's data frames | the driver: none before the firmware reports the channel in service |
 | stopping the BSS on a radar event or an unexpected state | the driver follows the firmware: gate closed, vap to INIT |
 
@@ -61,10 +61,12 @@ Measured on the Pi 4 (firmware 7.45.286, country GB, access point on channel 52 
 - `per_chan_info` of channel 52 reads `0x2f` (valid, country, 5 GHz, radar, passive) before the start and `0xf` once the CAC is done. After a normal stop the same read gives `0xf` and a new start on 52 runs a new CAC; `0x10` (inactive after radar) did not appear without radar.
 - The chanspec read back after the start is `0xd034`.
 
-Not measured, **[U]**: that the firmware sends no beacon and no frame during the CAC (needs a client on 5 GHz), what it does on radar (stop, `DFS_AP_STOP`, `CSA_COMPLETE_IND`, the non-occupancy mark `0x10`: needs a radar signal), and whether a simulated radar works.
+- A 5 GHz station (the Pi 5, scanning every 5 to 7 s) saw no beacon of the BSS during the CAC: 9 scans on channel 52 at 20 MHz, 11 on `52:vht/80`. The first sighting came 2 to 10 s after `dfs_status` reported state 2. The station then joined and passed traffic (ping 19 of 20, 20 MB over TCP in 16 s).
+
+Not measured, **[U]**: that the firmware sends no other frame during the CAC (probe responses to directed probes were not tried), what it does on radar (stop, `DFS_AP_STOP`, `CSA_COMPLETE_IND`, the non-occupancy mark `0x10`: needs a radar signal), and whether a simulated radar works.
 - `per_chan_info` takes a 20 MHz chanspec as input and answers with the bits of [hostap-wide-dfs.md](hostap-wide-dfs.md), section 2.
 - The CLM marks the channels of each country correctly, which only the operator's choice of country makes true.
 
 ## 6. Board checks
 
-The D rows of [hostap-test-plan.md](hostap-test-plan.md), section 6, are checks of the feature, not preconditions. Watch this first: **no beacon on the client during the first minute after a start on channel 52** (open: no 5 GHz client has watched it yet); the `dfs_status` lines and `in service after 61 s` were read on the Pi 4. The radar reaction (D8) needs `SET_RADAR` 2, a write that `hw.cywfm.fw_get` refuses; it stays a prepared step. Real radar (D9) needs a lab.
+The D rows of [hostap-test-plan.md](hostap-test-plan.md), section 6, are checks of the feature, not preconditions. Watch this first: **no beacon on the client during the first minute after a start on channel 52** (seen on the Pi 5, D5); the `dfs_status` lines and `in service after 61 s` were read on the Pi 4. The radar reaction (D8) needs `SET_RADAR` 2, a write that `hw.cywfm.fw_get` refuses; it stays a prepared step. Real radar (D9) needs a lab.
