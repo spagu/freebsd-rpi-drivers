@@ -7,8 +7,11 @@
 #   boot-check.sh [-u unit] [-p] [-s seconds]
 #
 # Checks:
-#   vchiq loaded            kldstat -n: the file vchiq.ko is loaded
-#   bcm2835_audio loaded    kldstat -n: the file bcm2835_audio.ko is loaded
+#   vchiq loaded            the file vchiq.ko is loaded (kldstat -n), or the
+#                           module simplebus/vchiq is in the kernel (kldstat
+#                           -m), as on armv7, where it is built in
+#   bcm2835_audio loaded    the same for bcm2835_audio.ko or the module
+#                           vchiq/bcm2835_audio
 #   sound loaded            kldstat -m: the module sound is present
 #                           (built into GENERIC, so it is not a file)
 #   vchiq0 attached         dev.vchiq.0.%driver is vchiq
@@ -89,11 +92,12 @@ step() {
 	fi
 }
 
-# loadedFile NAME: the file NAME.ko is loaded.  The driver modules are
-# listed by kldstat -m as simplebus/vchiq and vchiq/bcm2835_audio, so they
-# are found by file name.
-loadedFile() {
-	$kldstat -q -n "$1" >/dev/null 2>&1
+# loadedDriver NAME MODULE: the driver is there, as the loaded file NAME.ko
+# or as the module MODULE.  The kernel registers the driver modules as
+# simplebus/vchiq and vchiq/bcm2835_audio (bus/driver); a driver compiled
+# into the kernel (armv7) has the module but no file in kldstat.
+loadedDriver() {
+	$kldstat -q -n "$1" >/dev/null 2>&1 || $kldstat -q -m "$2" >/dev/null 2>&1
 }
 
 # loadedModule NAME: the module NAME is present, in the kernel or as a file.
@@ -159,8 +163,8 @@ tone() {
 	sh "$playtest" -u "$unit" -s "$seconds"
 }
 
-step "vchiq loaded" loadedFile vchiq
-step "bcm2835_audio loaded" loadedFile bcm2835_audio
+step "vchiq loaded" loadedDriver vchiq simplebus/vchiq
+step "bcm2835_audio loaded" loadedDriver bcm2835_audio vchiq/bcm2835_audio
 step "sound loaded" loadedModule sound
 step "vchiq0 attached" vchiqAttached
 step "$vchiqdev exists" hasDevice

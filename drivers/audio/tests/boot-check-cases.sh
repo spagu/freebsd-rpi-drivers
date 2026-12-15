@@ -60,6 +60,18 @@ fail_loaded() {
 		grep -q "^boot-check: 6 of 7 passed$" "$work/out"
 }
 
+# Built into the kernel (armv7): no file in kldstat, only the module.
+case_builtin_drivers() {
+	setup
+	rm "$STUB_DIR/loaded.vchiq" "$STUB_DIR/loaded.bcm2835_audio"
+	touch "$STUB_DIR/module.simplebus,vchiq" "$STUB_DIR/module.vchiq,bcm2835_audio"
+	run
+	[ $rc -eq 0 ] &&
+		grep -q "^PASS vchiq loaded$" "$work/out" &&
+		grep -q "^PASS bcm2835_audio loaded$" "$work/out" &&
+		grep -q "^-q -m vchiq/bcm2835_audio$" "$STUB_DIR/kldstat.args"
+}
+
 case_vchiq_not_loaded() { fail_loaded vchiq vchiq; }
 case_audio_not_loaded() { fail_loaded bcm2835_audio bcm2835_audio; }
 case_sound_not_loaded() { fail_loaded sound sound; }

@@ -4,7 +4,7 @@ This is the tree after 0.3.0. Measured after the tag: every Pi 4 cell except the
 
 What was run on which board. Pi 4, Pi 3 B and Zero 2 W: FreeBSD 15.1 GENERIC (arm64) with modules built on the board; Pi 2 Model B v1.1: FreeBSD 15.2 armv7, the stock kernel and a kernel built with `patches/0001` to `0004`. Every cell is **[M]** unless it says otherwise; "not run" means no result is recorded, with the check in the last column. The runs are described in [background.md](background.md).
 
-The host tests (`make test`) pass in full, among them `bulk-test-test.sh` 91 of 91, `bulk-probe-test.sh` 93 of 93, `boot-check-test.sh` 22 of 22, `cycle-test-test.sh` 37 of 37, `play-test-test.sh` 18 of 18, `dmaring-test.sh` 18 of 18, `pwmaudio-test.sh` 34 of 34, `i2s-calc-test.sh` 32 of 32 and `i2s-test-test.sh` 23 of 23.
+The host tests (`make test`) pass in full, among them `bulk-test-test.sh` 91 of 91, `bulk-probe-test.sh` 93 of 93, `boot-check-test.sh` 23 of 23, `cycle-test-test.sh` 38 of 38, `melody-lib-test.sh` 9 of 9, `play-test-test.sh` 18 of 18, `dmaring-test.sh` 18 of 18, `pwmaudio-test.sh` 34 of 34, `i2s-calc-test.sh` 32 of 32 and `i2s-test-test.sh` 23 of 23.
 
 ## Sound
 

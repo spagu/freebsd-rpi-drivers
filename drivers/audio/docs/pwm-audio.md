@@ -106,7 +106,7 @@ cat /dev/sndstat                      # find the pcm unit N of "BCM2835 PWM audi
 sh tools/play-test.sh -u N -d /dev/dspN -l
 ```
 
-`-l` plays a 440 Hz tone for 3 s and then the tune. Check the start and the end of each for clicks. For the volume, with the tools built (`tools/melody`):
+`-l` plays a 440 Hz tone for 3 s and then the tune. Check the start and the end of each for clicks. For the volume, with the player built (`make melody`, gives `tools/melody`):
 
 ```sh
 for v in 1 0.5 0.1 0:1 1:0; do

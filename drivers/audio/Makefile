@@ -8,10 +8,13 @@
 #                                  to /usr/local/share/man
 #   make deinstall [DESTDIR=...]   board: remove what install put there
 #   make clean                     board: remove build output
+#   make melody                    board: build tools/melody, the player of
+#                                  play-test.sh and cycle-test.sh
 
 test:
 	sh tests/prepare-src-test.sh
 	sh tests/melody-test.sh
+	sh tests/melody-lib-test.sh
 	sh tests/play-test-test.sh
 	sh tests/cycle-test-test.sh
 	sh tests/memsnap-test.sh
@@ -25,8 +28,13 @@ test:
 	sh tests/dmaring-test.sh
 	sh tests/sysctl-docs-test.sh
 
+melody: tools/melody
+
+tools/melody: tools/melody.c tools/melody-synth.c tools/melody-synth.h
+	${CC} -O2 -o tools/melody tools/melody.c tools/melody-synth.c -lm
+
 all install deinstall clean:
 	(cd driver && ${MAKE} $@)
 	(cd man && ${MAKE} $@)
 
-.PHONY: test all install deinstall clean
+.PHONY: test all install deinstall clean melody

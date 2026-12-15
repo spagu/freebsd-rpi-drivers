@@ -11,6 +11,9 @@ All notable changes to this project will be documented in this file.
 - `tools/prepare-src.sh` refuses a FreeBSD 16 (main) tree with a message: main has its own 64-bit VCHIQ, which the patches do not apply to (`docs/upstream.md`).
 
 ### Fixed
+- `tools/boot-check.sh` counts a driver built into the kernel as loaded (armv7: `vchiq` and `bcm2835_audio`; `kldstat -m simplebus/vchiq` and `vchiq/bcm2835_audio`). Before, it reported "bcm2835_audio loaded" as failed there. A driver that is neither a file nor a module still fails.
+- `tools/play-test.sh` and `tools/cycle-test.sh` build `tools/melody` with the new Makefile target `make melody` when it is missing (`tools/melody-lib.sh`), and stop with status 69 and the name of the target when that fails. Before, they ended with status 127 on a fresh checkout.
+- `tools/cycle-test.sh` stops with status 69 when the driver is built into the kernel. Before, `refuse` detached `vchiq0` on the Pi 2 B, which a reboot was needed to bring back.
 - A failed `tools/prepare-src.sh` now stops the build. Before, `make` went on and compiled whatever an earlier run had left in `driver/src`.
 
 ## [1.0.0] - 2026-12-14

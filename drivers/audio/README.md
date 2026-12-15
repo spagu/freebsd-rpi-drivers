@@ -50,15 +50,14 @@ Install and start at boot (as root):
 ```sh
 make install                   # modules to /boot/modules, their man pages to /usr/local/share/man
 echo 'kld_list="${kld_list} vchiq bcm2835_audio"' >> /etc/rc.conf
-sh tools/boot-check.sh         # after the next boot, before loading anything by hand; prints the rc.conf line for any module missing
+sh tools/boot-check.sh         # after the next boot, before loading anything by hand; accepts modules built into the kernel (armv7); prints the rc.conf line for any module missing
 ```
 
 `make deinstall` removes what `install` put there; `DESTDIR` is honoured. Start at boot through `kld_list` works on the Pi 4, the Pi 3 B and the Zero 2 W. A boot from power-off and `loader.conf` are not tried. Give `SYSDIR` the sources of the running release, for `make all` and for `make install`: modules built from another release do not load (`symbol sndbuf_getbuf undefined`).
 
-Test playback (build the player first):
+Test playback (`play-test.sh` and `cycle-test.sh` build the player with `make melody` when `tools/melody` is missing):
 
 ```sh
-cc -O2 -o tools/melody tools/melody.c tools/melody-synth.c -lm
 sh tools/play-test.sh -o jack   # tone, then compares the dev.pcm.0 counters
 sh tools/play-test.sh -l        # tone and tune, for listening
 ```
@@ -78,7 +77,7 @@ Do not expect `kldunload vchiq` to work: it refuses with "Device busy" after 000
 Load and unload tests (as root, with both modules loaded):
 
 ```sh
-sh tools/cycle-test.sh refuse                     # vchiq must refuse kldunload, -f and devctl detach
+sh tools/cycle-test.sh refuse                     # vchiq must refuse kldunload, -f and devctl detach; stops on armv7, where vchiq and bcm2835_audio are built into the kernel
 sh tools/cycle-test.sh -n 20 -o jack cycles       # unload, load, tone; 20 times
 sh tools/cycle-test.sh -n 5 -o jack playing       # unload while a tone plays, then reload
 sh tools/cycle-test.sh -n 100 leak                # 5 warm-up reloads (-w), then 100; malloc types, zones and wired pages must come back

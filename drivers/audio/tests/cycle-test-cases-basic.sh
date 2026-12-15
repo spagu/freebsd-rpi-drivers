@@ -148,3 +148,16 @@ case_bad_arguments() {
 	done
 }
 
+
+# vchiq and bcm2835_audio compiled into the kernel (armv7): the run stops
+# before it unloads, loads or detaches anything.
+case_builtin_driver_stops() {
+	setup
+	rm "$STUB_DIR/loaded.vchiq" "$STUB_DIR/loaded.bcm2835_audio"
+	printf '\t\t310 simplebus/vchiq\n\t\t309 vchiq/bcm2835_audio\n' > "$STUB_DIR/kernelmods"
+	for mode in refuse cycles playing leak; do
+		run "$mode"
+		[ $rc -eq 69 ] && grep -q "built into the kernel" "$work/out" || return 1
+	done
+	[ ! -f "$STUB_DIR/unloads" ] && [ ! -f "$STUB_DIR/loads" ] && [ ! -f "$STUB_DIR/devctl" ]
+}

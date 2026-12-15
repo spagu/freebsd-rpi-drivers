@@ -29,6 +29,8 @@ rm -f "$w/loaded.$1"
 EOF
 cat > "$work/kldstat" <<'EOF'
 #!/bin/sh
+# "-i 1 -v": the modules of the kernel file, from $STUB_DIR/kernelmods.
+[ "$1" = -i ] && { cat "$STUB_DIR/kernelmods" 2>/dev/null; exit 0; }
 [ -f "$STUB_DIR/loaded.$3" ]
 EOF
 cat > "$work/devctl" <<'EOF'

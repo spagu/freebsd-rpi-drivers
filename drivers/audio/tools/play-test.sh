@@ -17,17 +17,22 @@
 # -l          listening mode for the owner: plays the tone, then the tune,
 #             and prints what should be heard; counters are not checked
 #
+# melody is built with "make melody" when it is missing (melody-lib.sh); the
+# run stops with status 69 when it cannot be had.
+#
 # Environment: SYSCTL (default sysctl) and MELODY (default melody next to
-# this script, or ./melody) can be replaced, e.g. by stubs in host tests.
+# this script) can be replaced, e.g. by stubs in host tests.
 #
 # Exit status: 0 ok, 1 melody failed, 2 callbacks did not grow,
-# 64 bad arguments, 69 counters could not be read.
+# 64 bad arguments, 69 counters could not be read or melody is missing.
 
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
 sysctl=${SYSCTL:-sysctl}
 melody=${MELODY:-$here/melody}
+
+. "$here/melody-lib.sh"
 
 usage() {
 	echo "usage: play-test.sh [-u unit] [-o jack|hdmi|auto] [-d device] [-s seconds | -l]" >&2
@@ -86,6 +91,8 @@ readCounters() {
 		eval "$1$name=\$value"
 	done
 }
+
+ensureMelody || exit 69
 
 if [ -n "$dest" ]; then
 	$sysctl "dev.pcm.$unit.dest=$dest" >/dev/null || {

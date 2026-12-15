@@ -23,7 +23,7 @@ passed=0
 . "$here/boot-check-cases.sh"
 
 for c in case_all_pass case_prints_rcconf_line case_kld_list_already_set \
-    case_kld_list_half_set case_vchiq_not_loaded case_audio_not_loaded \
+    case_kld_list_half_set case_builtin_drivers case_vchiq_not_loaded case_audio_not_loaded \
     case_sound_not_loaded case_vchiq_not_attached case_sysctl_fails \
     case_no_device_node case_no_pcm case_sndstat_missing case_two_pcm_pass \
     case_order_wrong case_order_no_vchiq_line case_order_no_pcm_line \

@@ -43,7 +43,12 @@
 # MELODY, SNDSTAT, SLEEP and VMSTAT replace the commands and files used,
 # e.g. by stubs in host tests.
 #
-# Exit status: 0 every step passed, 1 a step failed, 64 bad arguments.
+# melody is built with "make melody" when it is missing (melody-lib.sh).  A
+# driver built into the kernel (armv7: vchiq and bcm2835_audio) cannot be
+# unloaded, so the run stops before it changes anything.
+#
+# Exit status: 0 every step passed, 1 a step failed, 64 bad arguments, 69
+# melody is missing and could not be built, or the driver is built in.
 #
 # The steps and cycles are in cycle-test-lib.sh (same directory); memory
 # snapshots come from memsnap.sh.
@@ -120,6 +125,23 @@ esac
 [ -n "$audio" ] || audio=$module
 
 . "$here/cycle-test-lib.sh"
+. "$here/melody-lib.sh"
+
+# The modes that play need the player; "refuse" does not.
+case $mode in
+cycles | playing | leak) ensureMelody || exit 69 ;;
+esac
+
+# A driver compiled into the kernel cannot be unloaded, and "devctl detach"
+# would remove its device until the next boot: stop before touching anything.
+case $mode in
+refuse) probe=vchiq ;;
+*) probe=$module ;;
+esac
+if builtIn "$probe"; then
+	echo "cycle-test: $probe is built into the kernel, there is nothing to unload or load" >&2
+	exit 69
+fi
 
 case $mode in
 refuse)

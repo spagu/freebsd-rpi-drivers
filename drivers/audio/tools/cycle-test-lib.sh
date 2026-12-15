@@ -30,6 +30,12 @@ loaded() {
 	$kldstat -q -n "$1" >/dev/null 2>&1
 }
 
+# builtIn NAME: the driver NAME is compiled into the kernel (armv7): it is
+# not a loaded file, but the kernel (file id 1) holds a module bus/NAME.
+builtIn() {
+	! loaded "$1" && $kldstat -i 1 -v 2>/dev/null | grep -q "/$1\$"
+}
+
 # waitPcm: waits up to 10 s for dev.pcm.<unit> to answer.
 waitPcm() {
 	tries=0

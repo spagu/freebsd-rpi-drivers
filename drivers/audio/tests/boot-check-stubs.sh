@@ -9,7 +9,12 @@
 cat > "$work/kldstat" <<'EOF'
 #!/bin/sh
 echo "$*" >> "$STUB_DIR/kldstat.args"
-[ -f "$STUB_DIR/loaded.$3" ]
+# -n NAME and -m MODULE: a file is loaded.NAME, a module is module.MODULE
+# (the slash of a bus/driver name is written as a comma).
+case $2 in
+-n) [ -f "$STUB_DIR/loaded.$3" ] ;;
+-m) [ -f "$STUB_DIR/loaded.$3" ] || [ -f "$STUB_DIR/module.$(echo "$3" | tr / ,)" ] ;;
+esac
 EOF
 cat > "$work/sysctl" <<'EOF'
 #!/bin/sh
