@@ -47,6 +47,7 @@ manTunables() {
 }
 
 declared=$(patchSysctls)
+# shellcheck disable=SC2319
 check "the patches declare a hw.vchiq sysctl" "$([ -n "$declared" ]; echo $?)"
 
 echo "$declared" | while read -r name flags; do

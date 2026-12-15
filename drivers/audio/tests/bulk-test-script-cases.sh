@@ -1,3 +1,4 @@
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # Cases of tests/bulk-test-script-test.sh.  Source it after bulk-test-script-stubs.sh.
 
 case_run_passes() {

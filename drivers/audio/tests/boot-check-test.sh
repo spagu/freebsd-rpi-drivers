@@ -19,7 +19,9 @@ trap 'rm -rf "$work"' EXIT HUP INT TERM
 total=0
 passed=0
 
+# shellcheck source=boot-check-stubs.sh
 . "$here/boot-check-stubs.sh"
+# shellcheck source=boot-check-cases.sh
 . "$here/boot-check-cases.sh"
 
 for c in case_all_pass case_prints_rcconf_line case_kld_list_already_set \

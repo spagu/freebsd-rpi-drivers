@@ -65,7 +65,7 @@ usage() {
 profile=quick
 repeat=1
 rounds=5
-service=echo
+service="echo"
 timeout=10
 txOnly=
 allowance=64
@@ -123,6 +123,7 @@ fi
 
 total=0
 passed=0
+# shellcheck source=memsnap.sh
 . "$here/memsnap.sh"
 # Only the driver's own types: the default of memsnap.sh also holds sound and
 # busdma names that other work on the board changes.

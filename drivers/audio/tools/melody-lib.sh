@@ -1,3 +1,4 @@
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # ensureMelody for play-test.sh and cycle-test.sh: makes sure the player
 # "melody" exists.  Source this file after $here (the tools directory) and
 # $melody (the player to run) are set; it only defines the function.

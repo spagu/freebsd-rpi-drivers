@@ -1,3 +1,4 @@
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # Cases of tests/boot-check-test.sh.  Source it after boot-check-stubs.sh.
 
 case_all_pass() {

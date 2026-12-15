@@ -1,3 +1,4 @@
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # Cases of tests/play-test-test.sh.  Source it after play-test-stubs.sh.
 
 case_success() {

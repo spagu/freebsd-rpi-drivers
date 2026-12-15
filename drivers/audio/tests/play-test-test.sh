@@ -19,7 +19,9 @@ trap 'rm -rf "$work"' EXIT HUP INT TERM
 total=0
 passed=0
 
+# shellcheck source=play-test-stubs.sh
 . "$here/play-test-stubs.sh"
+# shellcheck source=play-test-cases.sh
 . "$here/play-test-cases.sh"
 
 for c in case_success case_stream_counters_restart case_underruns_reported_not_fatal case_no_callbacks_growth \

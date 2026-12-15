@@ -1,3 +1,5 @@
+# shellcheck disable=SC1090 # $helper is tools/memsnap.sh
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # Cases of tests/memsnap-test.sh for the two formats of the Memory column of
 # "vmstat -m": bytes without a suffix (FreeBSD 15.1 arm64 [M]) and the older
 # one with a K suffix.  Source it after memsnap-test.sh defined fixtures and

@@ -1,3 +1,4 @@
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # Steps and helpers of cycle-test.sh: counting, module state, the reload and
 # playing cycles and the leak run.  Source this file after the variables of
 # cycle-test.sh (kldload, kldunload, kldstat, sysctl, sndstat, sleep, melody,
@@ -100,6 +101,7 @@ runCycles() {
 
 # leakRun: warm-up, snapshot, "count" cycles, snapshot, verdict (a step).
 leakRun() {
+	# shellcheck source=memsnap.sh
 	. "$here/memsnap.sh"
 	snapDir=$(mktemp -d "${TMPDIR:-/tmp}/cycle-test.XXXXXX") || exit 1
 	trap 'rm -rf "$snapDir"' EXIT HUP INT TERM

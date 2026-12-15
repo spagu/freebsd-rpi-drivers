@@ -21,9 +21,13 @@ trap 'rm -rf "$work"' EXIT HUP INT TERM
 total=0
 passed=0
 
+# shellcheck source=bulk-test-script-stubs.sh
 . "$here/bulk-test-script-stubs.sh"
+# shellcheck source=bulk-test-script-cases.sh
 . "$here/bulk-test-script-cases.sh"
+# shellcheck source=bulk-test-script-cases-warmup.sh
 . "$here/bulk-test-script-cases-warmup.sh"
+# shellcheck source=bulk-test-script-cases-zone.sh
 . "$here/bulk-test-script-cases-zone.sh"
 
 for c in case_run_passes case_prints_table_of_matched_types \

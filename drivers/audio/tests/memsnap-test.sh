@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck disable=SC1090 # $helper is tools/memsnap.sh
 # Host tests for tools/memsnap.sh.  vmstat is a stub that prints fixtures in
 # the formats of vmstat(8); the cases for the Memory column are in
 # memsnap-test-formats.sh, those of memWired in memsnap-test-wired.sh.  Prints PASS/FAIL
@@ -167,7 +168,9 @@ case_compare_gone_and_new() {
 	[ $? -eq 1 ] && grep -q "malloc fresh +2 in use" "$work/out"
 }
 
+# shellcheck source=memsnap-test-formats.sh
 . "$here/memsnap-test-formats.sh"
+# shellcheck source=memsnap-test-wired.sh
 . "$here/memsnap-test-wired.sh"
 
 for c in case_source_is_silent case_snapshot_content case_snapshot_pattern \

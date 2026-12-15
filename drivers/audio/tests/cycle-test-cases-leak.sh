@@ -1,3 +1,4 @@
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # Cases of tests/cycle-test-test.sh for the leak mode.  Source it after
 # cycle-test-stubs.sh.
 

@@ -1,3 +1,4 @@
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # Stubs and helpers of tests/play-test-test.sh.  Source it with $work (a
 # scratch directory) and $script (tools/play-test.sh) set and the counters
 # total and passed initialised; it only defines functions and writes the

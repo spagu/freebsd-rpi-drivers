@@ -1,3 +1,4 @@
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # Cases of tests/cycle-test-test.sh for the refuse, cycles and playing modes
 # and for bad arguments.  Source it after cycle-test-stubs.sh.
 
@@ -137,6 +138,7 @@ case_playing_module_and_path() {
 
 case_bad_arguments() {
 	setup
+	# shellcheck disable=SC2089,SC2090
 	for args in "" "bogus" "refuse extra" "-n 0 cycles" "-n x cycles" \
 	    "-u x cycles" "-o foo cycles" "-z cycles" "-w x leak" "-t x leak" \
 	    "-t" "-p" "-w -1 leak" "-m '' cycles" "-m a/b cycles" \
@@ -169,7 +171,8 @@ case_builtin_mode_passes() {
 	rm "$STUB_DIR/loaded.vchiq" "$STUB_DIR/loaded.bcm2835_audio"
 	printf '\t\t310 simplebus/vchiq\n\t\t309 vchiq/bcm2835_audio\n' > "$STUB_DIR/kernelmods"
 	touch "$STUB_DIR/refuse.bcm2835_audio"
-	run builtin
+	mode=builtin
+	run "$mode"
 	[ $rc -eq 0 ] &&
 		grep -q "^builtin: 8 of 8 passed$" "$work/out" &&
 		[ "$(lines "$STUB_DIR/unloads")" = 4 ] &&
@@ -179,7 +182,8 @@ case_builtin_mode_passes() {
 # The builtin mode on a board where the driver is a loaded file: it fails.
 case_builtin_mode_fails_when_loaded() {
 	setup
-	run builtin
+	mode=builtin
+	run "$mode"
 	[ $rc -eq 1 ] &&
 		grep -q "^FAIL vchiq is built in$" "$work/out" &&
 		[ ! -f "$STUB_DIR/devctl" ]

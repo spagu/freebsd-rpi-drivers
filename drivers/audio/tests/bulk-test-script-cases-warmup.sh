@@ -1,3 +1,4 @@
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # Warm-up cases of tests/bulk-test-script-test.sh.  Source it after
 # bulk-test-script-stubs.sh.  The stub client logs "warm ..." for a call
 # before the first memory snapshot and "measured ..." for one after it.

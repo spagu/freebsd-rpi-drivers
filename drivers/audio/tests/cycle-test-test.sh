@@ -19,8 +19,11 @@ trap 'rm -rf "$work"' EXIT HUP INT TERM
 total=0
 passed=0
 
+# shellcheck source=cycle-test-stubs.sh
 . "$here/cycle-test-stubs.sh"
+# shellcheck source=cycle-test-cases-basic.sh
 . "$here/cycle-test-cases-basic.sh"
+# shellcheck source=cycle-test-cases-leak.sh
 . "$here/cycle-test-cases-leak.sh"
 
 for c in case_refuse_passes case_refuse_fails_when_vchiq_goes case_builtin_driver_stops \

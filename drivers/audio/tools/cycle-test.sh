@@ -132,7 +132,9 @@ case $module in
 esac
 [ -n "$audio" ] || audio=$module
 
+# shellcheck source=cycle-test-lib.sh
 . "$here/cycle-test-lib.sh"
+# shellcheck source=melody-lib.sh
 . "$here/melody-lib.sh"
 
 # The modes that play need the player; "refuse" does not.

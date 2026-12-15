@@ -1,3 +1,4 @@
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # Cases of tests/bulk-test-script-test.sh for the busdma zone that is read:
 # the zone whose lowaddr is the limit of the bulk data tag, which is
 # hw.vchiq.bulk_lowaddr (the stub $STUB_DIR/lowaddr, in decimal as sysctl

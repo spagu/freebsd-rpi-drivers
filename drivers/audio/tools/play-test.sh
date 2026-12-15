@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck disable=SC2154 # readCounters sets before_* and after_*
 # Plays a tone with melody on the board and checks that the sound driver
 # did work: dev.pcm.<unit> counters are read before and after, and the run
 # fails when melody fails or the callbacks counter did not grow.  callbacks
@@ -38,6 +39,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 sysctl=${SYSCTL:-sysctl}
 melody=${MELODY:-$here/melody}
 
+# shellcheck source=melody-lib.sh
 . "$here/melody-lib.sh"
 
 usage() {

@@ -1,0 +1,8 @@
+# Read by shellcheck for tools/ and tests/: `shellcheck tools/*.sh tests/*.sh`.
+shell=sh
+external-sources=true
+source-path=SCRIPTDIR
+# SC2086: command words (`$kldunload`, `$sysctl`, ...) and argument lists
+# (`$args`) are split on purpose.  SC2016: the tests grep for literal `$`.
+# SC2181: the tests read `$?` after a block of several commands.
+disable=SC2086,SC2016,SC2181

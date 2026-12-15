@@ -1,3 +1,5 @@
+# shellcheck disable=SC1090 # $helper is tools/memsnap.sh
+# shellcheck disable=SC2154,SC2034 # variables come from the script that sources this file
 # Cases of tests/memsnap-test.sh for memWired and the order of the reads of
 # memSnapshot.  Source it after memsnap-test.sh defined fixtures and
 # run_case; the vmstat stub logs each call to $FIX/calls.
