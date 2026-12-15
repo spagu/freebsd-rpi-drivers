@@ -1,35 +1,31 @@
-bcm2835_clkman: use the BCM2711's PLLD rate on the Raspberry Pi 4
+From 0fbb4fe5a62e2e6e8e5a8fe56b923f22f3fd4ef9 Mon Sep 17 00:00:00 2001
+From: PLACEHOLDER Owner Name <placeholder-owner@example.invalid>
+Date: Tue, 15 Dec 2026 07:38:37 +0000
+Subject: [PATCH] bcm2835_clkman: Use the BCM2711 PLLD rate for the PWM clock
 
-What
-  The PWM clock is divided from PLLD, which the driver takes as 500 MHz on
-  every SoC.  Keep the rate per compatible string: 500 MHz for the
-  BCM2835 family as before, 750 MHz for "brcm,bcm2711-cprman".
-  The 125 MHz upper limit stays; it was written as a divider below 4, which
-  is the same thing at 500 MHz only.  The lower limit is printed from the
-  rate.
+The PWM clock is divided from PLLD, which the driver takes as 500 MHz on
+every SoC.  On a Raspberry Pi 4 every bcm283x_pwm output then runs 1.5
+times too fast while dev.pwm.0.pwm_freq reports the requested rate:
+100, 400 and 1000 Hz come out as 150.001, 600.006 and 1500.036 Hz, with
+the right duty cycle.
 
-Why
-  On a Raspberry Pi 4 every bcm283x_pwm output runs 1.5 times too fast,
-  while dev.pwm.0.pwm_freq reports the requested frequency:
+Keep the PLLD rate per compatible string: 500 MHz for the BCM2835
+family as before, 750 MHz for "brcm,bcm2711-cprman".  The 750 MHz are
+derived from the measured factor; no vendor document with the figure is
+at hand.  The 125 MHz upper limit stays; it was written as a divider
+below 4, which means the same only at 500 MHz.  The lower limit is now
+printed from the rate.
 
-    clock 1 MHz, period 10000, ratio 2500   100 Hz wanted   150.001 measured
-    clock 1 MHz, period  2500, ratio 1250   400 Hz wanted   600.006 measured
-    clock 1 MHz, period  1000, ratio  750  1000 Hz wanted  1500.036 measured
+Tested on a Raspberry Pi 4 Model B (15.1 arm64 GENERIC with this
+change): the same three settings give 100.001, 400.005 and 1000.013 Hz.
 
-  The duty cycle is right (25.000, 50.000 and 75.001 %).
+PR:		301948
+---
+ sys/arm/broadcom/bcm2835/bcm2835_clkman.c | 22 ++++++++++++++--------
+ 1 file changed, 14 insertions(+), 8 deletions(-)
 
-How it was measured
-  FreeBSD 15.1-RELEASE-p7 arm64 GENERIC, Raspberry Pi 4 Model B Rev 1.4,
-  PWM node enabled with the vendor's pwm overlay, GPIO18 on alt5, level of
-  the pin sampled through gpioc(4) (GPIOGET) about 550000 times a second.
-  The 750 MHz are derived from that factor; no vendor document with the
-  figure is at hand.
-
-Tested
-  Raspberry Pi 4 Model B Rev 1.4, 15.1-RELEASE arm64, GENERIC built with
-  this change: the same three settings give 100.001, 400.005 and
-  1000.013 Hz, duty cycle 25.000, 49.999 and 75.002 %.
-
+diff --git a/sys/arm/broadcom/bcm2835/bcm2835_clkman.c b/sys/arm/broadcom/bcm2835/bcm2835_clkman.c
+index 7061acbba..6c8e6ea35 100644
 --- a/sys/arm/broadcom/bcm2835/bcm2835_clkman.c
 +++ b/sys/arm/broadcom/bcm2835/bcm2835_clkman.c
 @@ -47,15 +47,20 @@
@@ -56,7 +52,7 @@ Tested
  
  	struct resource *	sc_m_res;
  	bus_space_tag_t		sc_m_bst;
-@@ -100,6 +105,7 @@
+@@ -100,6 +105,7 @@ bcm2835_clkman_attach(device_t dev)
  
  	sc = device_get_softc(dev);
  	sc->sc_dev = dev;
@@ -64,7 +60,7 @@ Tested
  
  	rid = 0;
  	sc->sc_m_res = bus_alloc_resource_any(dev, SYS_RES_MEMORY, &rid,
-@@ -146,8 +152,8 @@
+@@ -146,8 +152,8 @@ bcm2835_clkman_set_frequency(device_t dev, uint32_t unit, uint32_t hz)
  	if (hz == 0)
  		return (0);
  
@@ -75,7 +71,7 @@ Tested
  		device_printf(sc->sc_dev,
  		    "Frequency too high for unit 0x%x (max: 125 MHz)",
  		    unit);
-@@ -155,11 +161,11 @@
+@@ -155,11 +161,11 @@ bcm2835_clkman_set_frequency(device_t dev, uint32_t unit, uint32_t hz)
  	}
  	if (u > 0xfff) {
  		device_printf(sc->sc_dev,
@@ -90,3 +86,6 @@ Tested
  	W_CMDIV(sc, unit, u << 12);
  
  	W_CMCLK(sc, unit, 0x16);
+-- 
+2.53.0
+

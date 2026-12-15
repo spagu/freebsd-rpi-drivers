@@ -1,37 +1,39 @@
-Bluetooth RFCOMM sockets (ng_btsocket_rfcomm.c): credit flow control without overrun.
+From e9df1d0aab849e3d14f402876de4e28efe325d8f Mon Sep 17 00:00:00 2001
+From: PLACEHOLDER Owner Name <placeholder-owner@example.invalid>
+Date: Tue, 15 Dec 2026 07:38:41 +0000
+Subject: [PATCH] ng_btsocket_rfcomm: Do not grant credits beyond the receive
+ space
 
-With credit-based flow control on, the socket offered the peer
-sbspace(so_rcv) / mtu new credits without subtracting the credits the
-peer still held (rx_cred), and the space was read before the frame that
-triggered the grant was queued.  A peer sending faster than the
+With credit based flow control, ng_btsocket_rfcomm_send_credits() gives
+the peer sbspace(so_rcv) / mtu new credits without subtracting the
+credits the peer still holds (rx_cred), and it runs before the frame
+that triggered it is queued.  A peer that sends faster than the
 application reads then holds credits for more frames than the receive
 queue has room for, and ng_btsocket_rfcomm_receive_uih() drops the
-surplus whole ("Not enough space in socket receive queue").  Reading
-from the socket never returned credits, since the protosw had no
+surplus ("Not enough space in socket receive queue").  With rfcomm_sppd
+sending and receiving 1 MB at the same time, the board received only
+505786 of 1048576 bytes; 815 whole frames were dropped.  Reading from
+the socket never returns credits either, since the protosw has no
 pr_rcvd.
 
-1. ng_btsocket_rfcomm_send_credits() offers sbspace / mtu - rx_cred.
-2. ng_btsocket_rfcomm_receive_uih() decrements rx_cred, queues the
-   frame and only then decides on new credits.
-3. RFCOMM gets PR_WANTRCVD and pr_rcvd: when the peer holds half of
-   RFCOMM_MAX_CREDITS or fewer, the read marks the DLC
-   (NG_BTSOCKET_RFCOMM_DLC_CREDITS) and wakes the RFCOMM task, which
-   sends the credits under the session and DLC locks.
+- ng_btsocket_rfcomm_send_credits() offers sbspace / mtu - rx_cred.
+- ng_btsocket_rfcomm_receive_uih() decrements rx_cred, queues the frame
+  and only then decides on new credits.
+- RFCOMM gets PR_WANTRCVD and a pr_rcvd.  When the peer holds half of
+  RFCOMM_MAX_CREDITS or fewer, a read marks the DLC
+  (NG_BTSOCKET_RFCOMM_DLC_CREDITS) and wakes the RFCOMM task, which
+  sends the credits with the session and DLC locks held.
+---
+ .../bluetooth/include/ng_btsocket_rfcomm.h    |  2 +
+ sys/netgraph/bluetooth/socket/ng_btsocket.c   |  3 +-
+ .../bluetooth/socket/ng_btsocket_rfcomm.c     | 72 +++++++++++++++----
+ 3 files changed, 62 insertions(+), 15 deletions(-)
 
-Against FreeBSD releng/15.1.  Apply from the top of a source tree with:
-patch -p1 < ng_btsocket_rfcomm_credits.diff
-
-Status: built as ng_btsocket.ko on a Zero 2 W with 15.1-RELEASE-p7
-GENERIC, no warnings.  Not loaded or run yet: ng_btsocket cannot be
-unloaded (its MOD_UNLOAD returns EBUSY), so the patched module needs a
-boot that loads it before anything else opens a Bluetooth socket.
-Written from the FreeBSD source; the measurement it answers is in
-docs/testing.md, section 2l.
-
-diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/include/ng_btsocket_rfcomm.h b/sys/netgraph/bluetooth/include/ng_btsocket_rfcomm.h
+diff --git a/sys/netgraph/bluetooth/include/ng_btsocket_rfcomm.h b/sys/netgraph/bluetooth/include/ng_btsocket_rfcomm.h
+index a5448ed94..e7cb7b45e 100644
 --- a/sys/netgraph/bluetooth/include/ng_btsocket_rfcomm.h
 +++ b/sys/netgraph/bluetooth/include/ng_btsocket_rfcomm.h
-@@ -274,6 +274,7 @@
+@@ -274,6 +274,7 @@ struct ng_btsocket_rfcomm_pcb {
  #define	NG_BTSOCKET_RFCOMM_DLC_TIMEDOUT		(1 << 2)  /* timeout happened */
  #define NG_BTSOCKET_RFCOMM_DLC_DETACHED		(1 << 3)  /* DLC detached */
  #define NG_BTSOCKET_RFCOMM_DLC_SENDING		(1 << 4)  /* send pending */
@@ -39,7 +41,7 @@ diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/include/ng_btsocket_rfcom
  
  	u_int16_t				 state;   /* DLC state */
  #define NG_BTSOCKET_RFCOMM_DLC_CLOSED		0
-@@ -329,6 +330,7 @@
+@@ -329,6 +330,7 @@ void ng_btsocket_rfcomm_detach     (struct socket *);
  int  ng_btsocket_rfcomm_disconnect (struct socket *);
  int  ng_btsocket_rfcomm_listen     (struct socket *, int, struct thread *);
  int  ng_btsocket_rfcomm_peeraddr   (struct socket *, struct sockaddr *);
@@ -47,10 +49,11 @@ diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/include/ng_btsocket_rfcom
  int  ng_btsocket_rfcomm_send       (struct socket *, int, struct mbuf *,
                                      struct sockaddr *, struct mbuf *,
                                      struct thread *);
-diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/socket/ng_btsocket.c b/sys/netgraph/bluetooth/socket/ng_btsocket.c
+diff --git a/sys/netgraph/bluetooth/socket/ng_btsocket.c b/sys/netgraph/bluetooth/socket/ng_btsocket.c
+index 26fda63c7..c05fe58c4 100644
 --- a/sys/netgraph/bluetooth/socket/ng_btsocket.c
 +++ b/sys/netgraph/bluetooth/socket/ng_btsocket.c
-@@ -128,7 +128,7 @@
+@@ -127,7 +127,7 @@ static struct protosw ng_btsocket_l2cap_protosw = {
  static struct protosw ng_btsocket_rfcomm_protosw = {
  	.pr_type =		SOCK_STREAM,
  	.pr_protocol =		BLUETOOTH_PROTO_RFCOMM,
@@ -59,7 +62,7 @@ diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/socket/ng_btsocket.c b/sy
  	.pr_ctloutput =		ng_btsocket_rfcomm_ctloutput,
  	.pr_abort =		ng_btsocket_rfcomm_abort,
  	.pr_accept =		ng_btsocket_rfcomm_peeraddr,
-@@ -140,6 +140,7 @@
+@@ -139,6 +139,7 @@ static struct protosw ng_btsocket_rfcomm_protosw = {
  	.pr_disconnect =	ng_btsocket_rfcomm_disconnect,
          .pr_listen =		ng_btsocket_rfcomm_listen,
  	.pr_peeraddr =		ng_btsocket_rfcomm_peeraddr,
@@ -67,13 +70,15 @@ diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/socket/ng_btsocket.c b/sy
  	.pr_send =		ng_btsocket_rfcomm_send,
  	.pr_sockaddr =		ng_btsocket_rfcomm_sockaddr,
  	.pr_close =		ng_btsocket_rfcomm_close,
-diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm.c b/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm.c
+diff --git a/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm.c b/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm.c
+index 41d14d89f..f9d04a774 100644
 --- a/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm.c
 +++ b/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm.c
-@@ -981,6 +981,36 @@
+@@ -980,6 +980,36 @@ ng_btsocket_rfcomm_send(struct socket *so, int flags, struct mbuf *m,
+ 	return (error);
  } /* ng_btsocket_rfcomm_send */
  
- /*
++/*
 + * The application has read from the socket. If the peer is short of
 + * credits, ask the RFCOMM task to offer the freed room: without this a
 + * peer that has used up its credits while the queue was full would wait
@@ -103,11 +108,10 @@ diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm
 +	return (0);
 +} /* ng_btsocket_rfcomm_rcvd */
 +
-+/*
+ /*
   * Get socket address
   */
- 
-@@ -1732,6 +1762,12 @@
+@@ -1732,6 +1762,12 @@ ng_btsocket_rfcomm_session_process_pcb(ng_btsocket_rfcomm_session_p s)
  		 */
  
  		case NG_BTSOCKET_RFCOMM_DLC_CONNECTED:
@@ -120,7 +124,7 @@ diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm
  			error = ng_btsocket_rfcomm_pcb_send(pcb, ALOT);
  			if (error != 0)
  				ng_btsocket_rfcomm_pcb_kill(pcb, error);
-@@ -2327,17 +2363,9 @@
+@@ -2324,17 +2360,9 @@ ng_btsocket_rfcomm_receive_uih(ng_btsocket_rfcomm_session_p s, int dlci,
  	/* OK the of the rest of the mbuf is the data */
  	if (m0->m_pkthdr.len > 0) {
  		/* If we are using credit flow control decrease rx_cred here */
@@ -141,7 +145,7 @@ diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm
  		/* Check packet against mtu on dlci */
  		if (m0->m_pkthdr.len > pcb->mtu) {
  			NG_BTSOCKET_RFCOMM_ERR(
-@@ -2367,6 +2395,20 @@
+@@ -2364,6 +2392,20 @@ ng_btsocket_rfcomm_receive_uih(ng_btsocket_rfcomm_session_p s, int dlci,
  
  			sorwakeup(pcb->so);
  		}
@@ -162,7 +166,7 @@ diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm
  	}
  drop1:
  	mtx_unlock(&pcb->pcb_mtx);
-@@ -3165,14 +3207,16 @@
+@@ -3162,14 +3204,16 @@ ng_btsocket_rfcomm_send_pn(ng_btsocket_rfcomm_pcb_p pcb)
  } /* ng_btsocket_rfcomm_send_pn */
  
  /*
@@ -181,7 +185,7 @@ diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm
  
  	mtx_assert(&pcb->pcb_mtx, MA_OWNED);
  	mtx_assert(&pcb->session->session_mtx, MA_OWNED);
-@@ -3183,7 +3227,7 @@
+@@ -3180,7 +3224,7 @@ ng_btsocket_rfcomm_send_credits(ng_btsocket_rfcomm_pcb_p pcb)
  		__func__, pcb->dlci, pcb->state, pcb->flags, pcb->mtu,
  		sbspace(&pcb->so->so_rcv), pcb->tx_cred, pcb->rx_cred);
  
@@ -190,3 +194,6 @@ diff --color -ruN -x Makefile a/sys/netgraph/bluetooth/socket/ng_btsocket_rfcomm
  	if (credits > 0) {
  		if (pcb->rx_cred + credits > RFCOMM_MAX_CREDITS)
  			credits = RFCOMM_MAX_CREDITS - pcb->rx_cred;
+-- 
+2.53.0
+

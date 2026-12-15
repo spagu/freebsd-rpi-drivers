@@ -1,27 +1,36 @@
-bcm2835_rng: register the entropy source, on top of the attachment without FDT
+From 27a58ca2e42ad24189df986d2c522dac48497743 Mon Sep 17 00:00:00 2001
+From: PLACEHOLDER Owner Name <placeholder-owner@example.invalid>
+Date: Tue, 15 Dec 2026 07:38:47 +0000
+Subject: [PATCH] bcm2835_rng: Register the entropy source
 
-This is 0005 for a tree that already has 0002.  0005 applies to the plain
-tree; after 0002 its last hunk no longer finds its place, so this file
-carries the same change written against the changed attach and detach.
-Apply either 0005 alone or 0002 followed by this one, not both 0005 and
-this.
+random_harvest_queue() drops the data of a source whose bit is not set
+in hc_source_mask.  For the pure sources only random_source_register()
+sets that bit, and bcm2835_rng never registers, so its callout reads
+the hardware and random(4) receives nothing from it.
 
-What
-  Register a struct random_source for RANDOM_PURE_BROADCOM when the RNG
-  is started (bcm2835_rng_init(), shared by the device tree attachment
-  and bcm2835_rng_attach_hw()) and deregister it in bcm2835_rng_fini()
-  once the callout is drained.  It has no rs_read, like tpm20.c and
-  vmgenc_acpi.c: the driver keeps pushing its data from its own callout.
+Register a random_source for RANDOM_PURE_BROADCOM in bcm2835_rng_init(),
+which the device tree attachment and bcm2835_rng_attach_hw() share, and
+deregister it in bcm2835_rng_fini() once the callout is drained.  Like
+tpm20.c and vmgenc_acpi.c it has no rs_read; the driver keeps pushing
+its data from its own callout.
 
-Why
-  random_harvest_queue() drops the data of a source whose bit is not in
-  hc_source_mask.  For the pure sources that bit is set only by
-  random_source_register(); bcm2835_rng never registers, so the callout
-  reads the hardware and random(4) receives nothing from it.
+This is the change of PR 301946 for a tree that has the attachment
+without FDT.
 
+Tested on a Raspberry Pi 5 through the attachment without FDT: the
+source is listed, the harvest mask has the Broadcom bit, and both are
+gone after detach.
+
+PR:		301946
+---
+ sys/arm/broadcom/bcm2835/bcm2835_rng.c | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/sys/arm/broadcom/bcm2835/bcm2835_rng.c b/sys/arm/broadcom/bcm2835/bcm2835_rng.c
+index f026e070f..04a1fdd35 100644
 --- a/sys/arm/broadcom/bcm2835/bcm2835_rng.c
 +++ b/sys/arm/broadcom/bcm2835/bcm2835_rng.c
-@@ -55,6 +55,15 @@
+@@ -55,6 +55,15 @@ static device_attach_t bcm2835_rng_attach;
  static device_detach_t bcm2835_rng_detach;
  static device_probe_t bcm2835_rng_probe;
  
@@ -37,19 +46,19 @@ Why
  #define	RNG_CTRL		0x00		/* RNG Control Register */
  #define	RNG_COMBLK1_OSC		0x003f0000	/*  Combiner Blk 1 Oscillator */
  #define	RNG_COMBLK1_OSC_SHIFT	16
-@@ -518,6 +527,11 @@
+@@ -517,6 +526,11 @@ bcm2835_rng_init(struct bcm2835_rng_softc *sc)
+ 	    sysctl_bcm2835_rng_dump, "S", "Dump RNG registers");
  #endif
  
- 	/*
++	/*
 +	 * Register before the first harvest, or its data is dropped.
 +	 */
 +	random_source_register(&bcm2835_rng_source);
 +
-+	/*
+ 	/*
  	 * Schedule the initial harvesting one second from now, which should give the
  	 * hardware RNG plenty of time to generate the first random bytes.
- 	 */
-@@ -535,6 +549,8 @@
+@@ -535,6 +549,8 @@ bcm2835_rng_fini(struct bcm2835_rng_softc *sc)
  	/* Drain the callout, which can restart the RNG too */
  	callout_drain(&sc->sc_rngto);
  
@@ -58,3 +67,6 @@ Why
  	/* Stop the RNG */
  	bcm2835_rng_hw_stop(&sc->sc_hw);
  }
+-- 
+2.53.0
+

@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file.
 ### Tested
 - 1.0.0 modules loaded and unloaded on the Pi 2 B (armv7), Pi 3 B, Zero 2 W, Pi 4 and Pi 5. `rpitemp` against the firmware's sensor 10 of 10 (Pi 5 against `rp1fan`), `rpipower` read-only 7 of 7 where it attaches, `rpirng` 9 of 9 (11 of 11 on the Pi 5 and Pi 2), `rpifreq` 8 of 8 on the Pi 5. `rpiwdog` refuses on the Pi 3 B, Zero 2 W and Pi 4 (the tree's `bcmwd` covers the watchdog); `rpibscs` refuses on the Pi 5. `rpifreq` and `rpiwdog` are arm64 only and not built on the Pi 2.
 
+### Changed
+- **`patches/` 0001, 0002 and 0004 to 0007 are `git format-patch` files**, one commit each against FreeBSD `main` with a FreeBSD style commit message, as FreeBSD Bugzilla asks for. The changes to the tree are the same and still apply to 15.1 with `patch -p1`; the long test notes are in `patches/README.md`.
+
 ## [1.0.0] - 2026-12-14
 
 The driver moved to the shared version of the repository (`VERSION` at the top, `1.0.0`, from `0.2.0`). Every module carries it as `rpi-drivers-version=1.0.0`.

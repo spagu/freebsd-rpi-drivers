@@ -2,7 +2,7 @@
 
 Changes to FreeBSD's own drivers live here as patch files. Nothing in this directory is built by `make` and the modules in `driver/` work on stock GENERIC without it. The owner of the repository sends the patches upstream; until a patch is in a release, the modules keep their own copy of the code it would let them share.
 
-Each file starts with a description (what, why, behaviour, how it was tested), followed by a unified diff with paths from the root of the source tree (`sys/...`). Apply from the top of a FreeBSD 15.1 source tree:
+Each file except 0003 is one commit made with `git format-patch` against FreeBSD `main` (`6f20030f51e8`): a FreeBSD style commit message (`subsystem: summary`, then why), then the diff with paths from the root of the source tree (`sys/...`). `git am` takes each one on a clean `main`, 0006 after 0002. The author line is a placeholder for now. 0003 is a description followed by a plain diff. Apply from the top of a FreeBSD 15.1 source tree:
 
 ```sh
 patch -p1 -C < 0001-bcm2835-wdog-export-register-code.patch   # check
@@ -67,7 +67,7 @@ The points below are about 0001 to 0003.
 
 - Applied with `patch -p1 -C` and then `patch -p1` to copies of the three files of the 15.1 tree, alone and in series; the result matches the files that were built **[M]**. The same with BSD `patch(1)` on a Pi 4 against copies of its 15.1 sources **[M]**.
 - Built, never loaded: the patched `bcm2835_wdog.c` and `bcm2835_rng.c` with a small consumer that calls every exported function, as a throwaway kernel module against the 15.1 sources on a Pi 4, for aarch64, for armv7, and for aarch64 with `BCM2835_RNG_DEBUG_REGISTERS`, with the kernel's `-Werror`: no warnings **[M]**. The unpatched files build the same way with no warnings **[M]**.
-- 0001 and 0002 apply to FreeBSD main with `patch -p1`, alone and in series, without offset or fuzz; the three files they touch are the same in main as in 15.1 **[M]**. Added lines stay within 80 columns **[M]**.
+- 0001 and 0002 apply to FreeBSD main with `git am`, alone and in series; the three files they touch are the same in main as in 15.1 **[M]**. Added lines stay within 80 columns **[M]**.
 - Run on a Pi 5 as a module that uses the attachments without a device tree **[M]**: the watchdog attaches, a second attachment gets `EBUSY`, arming and disarming work and detach disarms; the RNG attaches, harvests and detaches; 20 of 20 cycles each. `bcm2835_rng.c` has `MODULE_DEPEND` on `randomdev`, a name nothing provides, so built as a module it loads only with that line removed. The device tree attachments have not run with the patches **[U]**.
 
 ## What changes in the modules once 0001 and 0002 are in the tree

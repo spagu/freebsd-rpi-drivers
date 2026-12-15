@@ -48,7 +48,7 @@ Four combinations are tested, all on FreeBSD 15.1.
 
 The `sdiob` route on the Pi 5 (a kernel with `options MMCCAM`) is compiled for 15.1 and not run on 15.1; see [pi5.md](pi5.md).
 
-No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.diff` was compiled only; a kernel built with it was never booted. One `GENERIC` + `INVARIANTS` kernel was booted once on the Pi 4 with the stand-alone reproducer, without `cywfm` ([freebsd-bug-shared-irq.md](freebsd-bug-shared-irq.md)). Every cell of such a column would be `·`.
+No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.patch` was compiled only; a kernel built with it was never booted. One `GENERIC` + `INVARIANTS` kernel was booted once on the Pi 4 with the stand-alone reproducer, without `cywfm` ([freebsd-bug-shared-irq.md](freebsd-bug-shared-irq.md)). Every cell of such a column would be `·`.
 
 ## Station, bring-up and diagnostics
 

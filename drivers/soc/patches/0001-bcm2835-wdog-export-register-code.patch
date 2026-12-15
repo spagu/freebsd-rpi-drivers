@@ -1,4 +1,8 @@
-bcm2835_wdog: Export the register code, add an attachment without FDT
+From f14251236490a86a851806ee9d2d9360d4608c62 Mon Sep 17 00:00:00 2001
+From: PLACEHOLDER Owner Name <placeholder-owner@example.invalid>
+Date: Tue, 15 Dec 2026 07:38:43 +0000
+Subject: [PATCH] bcm2835_wdog: Export the register code, add an attachment
+ without FDT
 
 Move the register sequences of bcmwd into functions that take a small
 description of the mapped PM block, struct bcmwd_hw (bus space tag,
@@ -32,37 +36,13 @@ shared with bcmwd_attach_hw(), and an attach that loses releases its
 memory resource instead of leaking it.  The attachment without FDT
 installs no shutdown_final handler, so the platform's own reset stays
 in charge.
+---
+ sys/arm/broadcom/bcm2835/bcm2835_wdog.c | 153 ++++++++++++++++++------
+ sys/arm/broadcom/bcm2835/bcm2835_wdog.h |  23 +++-
+ 2 files changed, 141 insertions(+), 35 deletions(-)
 
---- a/sys/arm/broadcom/bcm2835/bcm2835_wdog.h
-+++ b/sys/arm/broadcom/bcm2835/bcm2835_wdog.h
-@@ -29,5 +29,26 @@
- #ifndef _BCM2835_WDOG_H_
- #define _BCM2835_WDOG_H_
- 
--void bcmwd_watchdog_reset(void);
-+/*
-+ * The watchdog registers of the power management (PM) block.  The fields
-+ * locate RSTC; WDOG follows it at +0x08.  Callers that do not attach from
-+ * a device tree fill this in from their own mapping of the block.
-+ */
-+struct bcmwd_hw {
-+	bus_space_tag_t		bst;
-+	bus_space_handle_t	bsh;
-+	bus_size_t		regs_offset;
-+};
-+
-+/* Offset of RSTC when the mapping starts at the PM block itself. */
-+#define	BCMWD_PM_REGS_OFFSET	0x1c
-+
-+struct bcmwd_softc;
-+
-+int	bcmwd_hw_watchdog(const struct bcmwd_hw *hw, u_int cmd);
-+void	bcmwd_hw_reset(const struct bcmwd_hw *hw);
-+int	bcmwd_attach_hw(device_t dev, const struct bcmwd_hw *hw,
-+	    struct bcmwd_softc **scp);
-+void	bcmwd_detach_hw(struct bcmwd_softc *sc);
-+void	bcmwd_watchdog_reset(void);
- #endif
+diff --git a/sys/arm/broadcom/bcm2835/bcm2835_wdog.c b/sys/arm/broadcom/bcm2835/bcm2835_wdog.c
+index 80cf22548..dab064662 100644
 --- a/sys/arm/broadcom/bcm2835/bcm2835_wdog.c
 +++ b/sys/arm/broadcom/bcm2835/bcm2835_wdog.c
 @@ -31,6 +31,7 @@
@@ -73,7 +53,7 @@ in charge.
  #include <sys/module.h>
  #include <sys/mutex.h>
  #include <sys/reboot.h>
-@@ -72,18 +73,16 @@
+@@ -72,18 +73,16 @@ static struct bcmwd_softc *bcmwd_lsc = NULL;
  struct bcmwd_softc {
  	device_t		dev;
  	struct resource *	res;
@@ -94,7 +74,7 @@ in charge.
  
  static struct ofw_compat_data compat_data[] = {
  	{"broadcom,bcm2835-wdt",	BSD_DTB},
-@@ -95,6 +94,22 @@
+@@ -95,6 +94,22 @@ static struct ofw_compat_data compat_data[] = {
  static void bcmwd_watchdog_fn(void *private, u_int cmd, int *error);
  static void bcmwd_reboot_system(void *, int);
  
@@ -117,7 +97,7 @@ in charge.
  static int
  bcmwd_probe(device_t dev)
  {
-@@ -132,17 +147,18 @@
+@@ -132,17 +147,18 @@ bcmwd_attach(device_t dev)
  		return (ENXIO);
  	}
  
@@ -142,7 +122,7 @@ in charge.
  
  	/*
  	 * Handle reboot events. This needs to happen with slightly greater
-@@ -156,16 +172,17 @@
+@@ -156,16 +172,17 @@ bcmwd_attach(device_t dev)
  	return (0);
  }
  
@@ -166,7 +146,7 @@ in charge.
  	cmd &= WD_INTERVAL;
  
  	if (cmd > 0) {
-@@ -175,34 +192,60 @@
+@@ -175,34 +192,60 @@ bcmwd_watchdog_fn(void *private, u_int cmd, int *error)
  			 * Can't arm
  			 * disable watchdog as watchdog(9) requires
  			 */
@@ -239,7 +219,7 @@ in charge.
  }
  
  void
-@@ -212,13 +255,55 @@
+@@ -212,13 +255,55 @@ bcmwd_watchdog_reset(void)
  	if (bcmwd_lsc == NULL)
  		return;
  
@@ -301,3 +281,38 @@ in charge.
  }
  
  static void
+diff --git a/sys/arm/broadcom/bcm2835/bcm2835_wdog.h b/sys/arm/broadcom/bcm2835/bcm2835_wdog.h
+index 5dba6c0e6..df9f474e3 100644
+--- a/sys/arm/broadcom/bcm2835/bcm2835_wdog.h
++++ b/sys/arm/broadcom/bcm2835/bcm2835_wdog.h
+@@ -29,5 +29,26 @@
+ #ifndef _BCM2835_WDOG_H_
+ #define _BCM2835_WDOG_H_
+ 
+-void bcmwd_watchdog_reset(void);
++/*
++ * The watchdog registers of the power management (PM) block.  The fields
++ * locate RSTC; WDOG follows it at +0x08.  Callers that do not attach from
++ * a device tree fill this in from their own mapping of the block.
++ */
++struct bcmwd_hw {
++	bus_space_tag_t		bst;
++	bus_space_handle_t	bsh;
++	bus_size_t		regs_offset;
++};
++
++/* Offset of RSTC when the mapping starts at the PM block itself. */
++#define	BCMWD_PM_REGS_OFFSET	0x1c
++
++struct bcmwd_softc;
++
++int	bcmwd_hw_watchdog(const struct bcmwd_hw *hw, u_int cmd);
++void	bcmwd_hw_reset(const struct bcmwd_hw *hw);
++int	bcmwd_attach_hw(device_t dev, const struct bcmwd_hw *hw,
++	    struct bcmwd_softc **scp);
++void	bcmwd_detach_hw(struct bcmwd_softc *sc);
++void	bcmwd_watchdog_reset(void);
+ #endif
+-- 
+2.53.0
+

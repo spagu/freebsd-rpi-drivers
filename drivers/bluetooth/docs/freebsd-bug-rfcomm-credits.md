@@ -1,6 +1,6 @@
 # Draft: FreeBSD bug report, RFCOMM sockets drop frames the peer had credits for
 
-Status: **draft, not filed.** To be filed by the owner on bugs.freebsd.org with [patches/ng_btsocket_rfcomm_credits.diff](../patches/ng_btsocket_rfcomm_credits.diff). The measurements are in [testing.md](testing.md) section 2l.
+Status: **draft, not filed.** To be filed by the owner on bugs.freebsd.org with [patches/ng_btsocket_rfcomm_credits.patch](../patches/ng_btsocket_rfcomm_credits.patch). The measurements are in [testing.md](testing.md) section 2l.
 
 What was and was not verified:
 

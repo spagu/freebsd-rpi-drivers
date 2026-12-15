@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file.
 ### Tested
 - 1.0.0 `ng_h4`, `rpibtaux` and `rpi5bt` loaded on the Pi 3 B, Pi 4 and Pi 5 with the radio: `service rpibt` start, `stack-test.sh` 7 of 7 on each. On the Zero 2 W `ng_h4` loads and `rpibtaux` loads and unloads; the radio route there was not started.
 
+### Changed
+- **`patches/ng_btsocket_rfcomm_credits.patch`** replaces `ng_btsocket_rfcomm_credits.diff`: the same change as a `git format-patch` commit against FreeBSD `main`, as FreeBSD Bugzilla asks for. It still applies to 15.1 with `patch -p1`.
+
 ## [1.0.0] - 2026-12-14
 
 The driver moved to the shared version of the repository (`VERSION` at the top, `1.0.0`, from `0.1.0`). `ng_h4.ko` and the other modules carry it as `rpi-drivers-version=1.0.0`; the unused `NG_H4_VERSION` is gone.
@@ -95,7 +98,7 @@ The driver moved to the shared version of the repository (`VERSION` at the top, 
 - **The RFCOMM credit patch, loaded** (measured on the Zero 2 W, [docs/testing.md](docs/testing.md) section 2l). In a boot with the Bluetooth service off, the patched `ng_btsocket.ko` loads by path and `service rpibt onestart` keeps it. On it: `l2ping` to the phone 20 of 20 twice, and an OBEX CONNECT and DISCONNECT with the phone's Object Push server 5 of 5, no dropped frame. The duplex runs the patch is for still need the phone on ADB.
 
 ### Added
-- **`patches/ng_btsocket_rfcomm_credits.diff`: RFCOMM credit flow control without overrun** (built, not run; [docs/testing.md](docs/testing.md) section 2l). FreeBSD's RFCOMM socket now offers the peer only the receive-queue room not already covered by the credits it holds, counts the frame it is receiving before granting more, and returns credits when the application reads (`pr_rcvd`). `ng_btsocket.ko` with the patch builds on the Zero 2 W without warnings. It is not loaded yet: the module refuses to unload, so it needs a boot of its own.
+- **`patches/ng_btsocket_rfcomm_credits.patch`: RFCOMM credit flow control without overrun** (built, not run; [docs/testing.md](docs/testing.md) section 2l). FreeBSD's RFCOMM socket now offers the peer only the receive-queue room not already covered by the credits it holds, counts the frame it is receiving before granting more, and returns credits when the application reads (`pr_rcvd`). `ng_btsocket.ko` with the patch builds on the Zero 2 W without warnings. It is not loaded yet: the module refuses to unload, so it needs a boot of its own.
 
 ### Found
 - **Where the duplex data goes under flow control** (measured on the Zero 2 W, [docs/testing.md](docs/testing.md) section 2l, three runs, the phone's files read over ADB). Board to phone: 1 MB identical. Phone to board: 505 786 bytes, the same file each run. The UART, HCI and L2CAP carry the whole megabyte (no framing error, no overrun, no queue drop); FreeBSD's RFCOMM socket throws away 815 frames of 666 bytes, 542 790 bytes, every missing byte. Read in the source: `rfcomm_sppd` stops reading while its write blocks, and `ng_btsocket_rfcomm` grants credits without subtracting those the peer holds and returns none on read, so frames beyond the full receive queue are dropped. The kernel logs only 81 of the 815 drops (one message a second).

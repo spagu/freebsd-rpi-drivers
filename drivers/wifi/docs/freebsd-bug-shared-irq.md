@@ -133,4 +133,4 @@ Tested on a stock 15.0-RELEASE-p13 GENERIC kernel with the reproducer,
   been run yet.
 ```
 
-The patch: [patches/bcm2835_sdhci-shared-irq.diff](../patches/bcm2835_sdhci-shared-irq.diff). Background and the measured runs: [hardware.md](hardware.md), Finding 4.
+The patch: [patches/bcm2835_sdhci-shared-irq.patch](../patches/bcm2835_sdhci-shared-irq.patch). Background and the measured runs: [hardware.md](hardware.md), Finding 4.
