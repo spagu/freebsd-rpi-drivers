@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 - 1.0.0 modules loaded and unloaded on the Pi 2 B (armv7), Pi 3 B, Zero 2 W, Pi 4 and Pi 5. `rpitemp` against the firmware's sensor 10 of 10 (Pi 5 against `rp1fan`), `rpipower` read-only 7 of 7 where it attaches, `rpirng` 9 of 9 (11 of 11 on the Pi 5 and Pi 2), `rpifreq` 8 of 8 on the Pi 5. `rpiwdog` refuses on the Pi 3 B, Zero 2 W and Pi 4 (the tree's `bcmwd` covers the watchdog); `rpibscs` refuses on the Pi 5. `rpifreq` and `rpiwdog` are arm64 only and not built on the Pi 2.
 
 ### Changed
-- **`patches/` 0001, 0002 and 0004 to 0007 are `git format-patch` files**, one commit each against FreeBSD `main` with a FreeBSD style commit message, as FreeBSD Bugzilla asks for. The changes to the tree are the same and still apply to 15.1 with `patch -p1`; the long test notes are in `patches/README.md`.
+- **`patches/` left the repository.** Nothing in the build used it. The fixes in it are filed with FreeBSD: RNG source [PR 301946](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301946), PWM clock of the Pi 4 [PR 301948](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301948), PWM unload on the Pi 3 B [PR 301949](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301949). The changes that would let `rpiwdog` and `rpirng` reuse the tree's register code are not filed yet. The documents link the PRs.
 
 ## [1.0.0] - 2026-12-14
 
@@ -128,7 +128,7 @@ The driver moved to the shared version of the repository (`VERSION` at the top, 
 - Host tests for every kernel-independent file (`make test`, `make coverage`, threshold 98% per file; all at 100%).
 - All five modules build against 15.1-RELEASE-p7 arm64 GENERIC with `-Werror`; `nm -u` finds no symbol missing from the kernel (`rpipower` imports `bcm2835_firmware_property`), and the common files stay local to each module. The five `.ko` files have the same SHA-256 on the Pi 4, the Zero 2 W and the Pi 5 for one commit; builds that differ only in comments give the same bytes.
 - `rpitemp` on the Zero 2 W: attaches to `brcm,bcm2837-thermal` on `simplebus` after `kldload`; register `+0x04`, valid bit 10 and the device tree coefficients measured against the firmware's reading (1380 samples, within 1.5 °C); 20 of 20 load and unload cycles.
-- [patches/](patches/README.md): FreeBSD tree patches that put the `bcmwd` and `bcmrng` register code behind small interfaces, with an attachment that needs no device tree (0001, 0002), plus a `brcm,bcm2712-pm` match kept apart (0003, partly checked, not to be sent). Applied and built on 15.1, not run yet.
+- `patches/`: FreeBSD tree patches that put the `bcmwd` and `bcmrng` register code behind small interfaces, with an attachment that needs no device tree (0001, 0002), plus a `brcm,bcm2712-pm` match kept apart (0003, partly checked, not to be sent). Applied and built on 15.1, not run yet.
 
 ### Fixed
 - `vcprop gencmd`: the request needs a 0 word before the command text, and the reply's length word (4) does not bound the text; found on the Pi 3 B, where the first layout got "Command not registered" and then an empty answer.

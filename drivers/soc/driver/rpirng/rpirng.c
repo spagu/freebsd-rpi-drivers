@@ -93,8 +93,9 @@ rpirngBcmrngAttached(void)
 }
 
 /*
- * That driver registers its source itself, as patches/0005 makes it do, and
- * the list of sources names it.
+ * That driver registers its source itself, as the fix filed as FreeBSD PR
+ * 301946 makes it do, and the list of sources names it.
+ * https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301946
  */
 static bool
 rpirngBcmrngRegistered(void)

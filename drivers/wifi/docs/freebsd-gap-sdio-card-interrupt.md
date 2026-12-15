@@ -97,7 +97,7 @@ A handler cannot itself use `sdio_if`, because those calls sleep (section 1); it
 
 ## 6. Patch sketch
 
-[`patches/sdio-card-interrupt-sketch.diff`](../patches/sdio-card-interrupt-sketch.diff) is one possible shape of section 5, for discussion. It has never been compiled and never run, and no kernel was built with it. It is a unified diff against `releng/15.1` at `3eb35a58c77` (15.1-RELEASE-p8) and applies there with `patch -p1` from the top of the tree; only that was checked (`git apply --check` and `patch --dry-run`, no offsets or fuzz). Its header is written as a FreeBSD commit message and lists the open questions.
+A patch sketch, not filed, is one possible shape of section 5, for discussion. It has never been compiled and never run, and no kernel was built with it. It is a unified diff against `releng/15.1` at `3eb35a58c77` (15.1-RELEASE-p8) and applies there with `patch -p1` from the top of the tree; only that was checked (`git apply --check` and `patch --dry-run`, no offsets or fuzz). Its header is written as a FreeBSD commit message and lists the open questions.
 
 | Part | Files | What it does |
 | --- | --- | --- |

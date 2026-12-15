@@ -9,7 +9,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - **The patch files moved to the repository's top-level `firmware/broadcom/`**, with one `LICENCE.cypress` and one README shared with Wi-Fi. `make firmware`, `make install` and `tools/fetch-firmware.sh` take them from there; installed, they stay in `/usr/local/share/rpibt/firmware`.
-- **`patches/ng_btsocket_rfcomm_credits.patch`** replaces `ng_btsocket_rfcomm_credits.diff`: the same change as a `git format-patch` commit against FreeBSD `main`, as FreeBSD Bugzilla asks for. It still applies to 15.1 with `patch -p1`.
+- **`patches/` keeps only `uart_dev_mu.diff`**, which `rpibtmu` is built with. The `hccontrol` LE fixes are filed as [PR 301955](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301955) and [PR 301956](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301956); the RFCOMM credit fix is not filed yet and `docs/testing.md` describes it in words.
 
 ## [1.0.0] - 2026-12-14
 

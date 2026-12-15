@@ -25,7 +25,7 @@ A measured table of what a stock `GENERIC-MMCCAM` gives a function driver would 
 
 - Every sentence in it has a run or a source line behind it: the Pi 5 runs of the MMCCAM route ([pi5.md](pi5.md), [boards.md](boards.md)), the 1-bit/400 kHz reading through CAM transfer settings, and the reading of `sys/dev/sdio` on 15.0, 15.1 and `main` ([freebsd-gap-sdio-card-interrupt.md](freebsd-gap-sdio-card-interrupt.md)). A placeholder would make the letter unsendable until that table exists. It would also invite filling the slot later with source readings presented as a table of results.
 - The letter asks about direction, not for a fix. The answer to question 1 can change what that table should measure, for example whether the Pi 4 under MMCCAM is worth a test boot at all. Each of the two test boots of phase 8 so far left the SD card with a file system that had to be repaired on another machine.
-- One limit is stated outright in the letter: the MMCCAM kernel on the Pi 5 carried one local patch (`patches/test-kernel-mountroot-noask.diff`, which only changes what happens when root cannot be mounted), so it was not quite stock.
+- One limit is stated outright in the letter: the MMCCAM kernel on the Pi 5 carried one local patch for test kernels (it only makes a failed or stalled root mount panic instead of waiting at `mountroot>`), so it was not quite stock.
 
 If the table is run before the letter goes, replace the fourth paragraph with three or four lines from its table and a link to it in the repository.
 

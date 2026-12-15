@@ -133,4 +133,4 @@ Tested on a stock 15.0-RELEASE-p13 GENERIC kernel with the reproducer,
   been run yet.
 ```
 
-The patch: [patches/bcm2835_sdhci-shared-irq.patch](../patches/bcm2835_sdhci-shared-irq.patch). Background and the measured runs: [hardware.md](hardware.md), Finding 4.
+The patch is one `git format-patch` commit against `main` that changes `bcm_sdhci_read_4()` as described above; it is not filed yet. Background and the measured runs: [hardware.md](hardware.md), Finding 4.

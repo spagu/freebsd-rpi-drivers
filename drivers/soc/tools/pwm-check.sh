@@ -31,8 +31,9 @@
 # WARNING: kldunload of the PWM module writes CTL=0 and stops the PWM clock
 # (bcm_pwm_detach, then bcm_pwm_reconf) [R], which silences the 3.5 mm jack
 # that the firmware drives through the same block, until the next restart
-# [M, Pi 3 B; patches/0007 makes the unload leave a block it never started
-# alone].  Stop audio first; the script unloads the modules at the end, as
+# [M, Pi 3 B; the fix filed as FreeBSD PR 301949 makes the unload leave a
+# block it never started alone,
+# https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301949].  Stop audio first; the script unloads the modules at the end, as
 # everything it loads.
 #
 # Steps:

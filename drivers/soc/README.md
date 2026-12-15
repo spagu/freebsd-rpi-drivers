@@ -27,9 +27,9 @@ The modules load into the stock GENERIC kernel; no kernel rebuild is needed. The
 | `rpibscs` | the board as an I2C slave | n/a | works | works | works | works |
 | `rpipmic` | PMIC temperature and ADC | n/a | not tested with a PMIC bus | n/a | n/a | n/a |
 
-On the Pi 4, Zero 2 W and Pi 3 B the stock `bcm2835_rng` driver reads the hardware generator, but the kernel does not use its data ([why, and a patch](docs/modules.md#the-stock-rng-driver-feeds-nothing)). Loading `rpirng` turns it on.
+On the Pi 4, Zero 2 W and Pi 3 B the stock `bcm2835_rng` driver reads the hardware generator, but the kernel does not use its data ([why, and the fix filed with FreeBSD](docs/modules.md#the-stock-rng-driver-feeds-nothing)). Loading `rpirng` turns it on.
 
-The stock PWM driver (`bcm283x_pwm`) works on the Zero 2 W, Pi 3 B and Pi 2 B after `dtoverlay=pwm`. On the Pi 4 it runs at 1.5 times the frequency asked for. On the Pi 3 B, unloading it after a sound has played on the 3.5 mm jack silences the jack until the next restart ([details and patches](docs/modules.md#pwm-on-the-header-with-the-stock-driver)).
+The stock PWM driver (`bcm283x_pwm`) works on the Zero 2 W, Pi 3 B and Pi 2 B after `dtoverlay=pwm`. On the Pi 4 it runs at 1.5 times the frequency asked for. On the Pi 3 B, unloading it after a sound has played on the 3.5 mm jack silences the jack until the next restart ([details and the fixes filed with FreeBSD](docs/modules.md#pwm-on-the-header-with-the-stock-driver)).
 
 ## Install
 
@@ -95,7 +95,7 @@ make man-lint
 make shellcheck
 ```
 
-Measurements, sysctls and open points per module: [docs/modules.md](docs/modules.md). Hardware facts and their sources: [docs/background.md](docs/background.md). Plan: [docs/plan.md](docs/plan.md). Patches for the FreeBSD tree, among them fixes for the stock PWM clock and RNG drivers: [patches/README.md](patches/README.md).
+Measurements, sysctls and open points per module: [docs/modules.md](docs/modules.md). Hardware facts and their sources: [docs/background.md](docs/background.md). Plan: [docs/plan.md](docs/plan.md). Fixes for the stock drivers, filed with FreeBSD: the RNG source ([PR 301946](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301946)), the PWM clock of the Pi 4 ([PR 301948](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301948)) and the PWM unload on the Pi 3 B ([PR 301949](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301949)).
 
 ## Install from the freebsd-rpi package repository
 
