@@ -1,5 +1,5 @@
-From 95c21f3d8e7839c479a99b2b3c89ccf6ffa101f2 Mon Sep 17 00:00:00 2001
-From: PLACEHOLDER Owner Name <placeholder-owner@example.invalid>
+From 2c16ad28d18857476cbf8d80231b6ed39447e5e8 Mon Sep 17 00:00:00 2001
+From: Please <please@forget.me.uk>
 Date: Tue, 15 Dec 2026 07:38:44 +0000
 Subject: [PATCH] bcm2835_rng: Export the register code, add an attachment
  without FDT

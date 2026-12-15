@@ -1,5 +1,5 @@
-From b65bb814479da4a3b11aae8631ff813b0fa8e343 Mon Sep 17 00:00:00 2001
-From: PLACEHOLDER Owner Name <placeholder-owner@example.invalid>
+From 1cace73ad0d95093c5a47f2f78db372e6d510518 Mon Sep 17 00:00:00 2001
+From: Please <please@forget.me.uk>
 Date: Tue, 15 Dec 2026 07:38:40 +0000
 Subject: [PATCH] bcm2835_sdhci: Hide masked data interrupts from a shared
  handler
