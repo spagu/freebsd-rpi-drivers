@@ -87,7 +87,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `ap_wide` | 0 | 1 offers 40 and 80 MHz channels at 5 GHz; the monitor interface took them on the Pi 4, the access point never ran; loader tunable only |
 | `ap_hide_live` | 0 | access point: 1 applies `hidessid` to a running BSS without restarting it; *live*; run on the Zero 2 W with a connected client |
 | `ap_up_retry` | 1 | access point: 1 starts again an interface-up that net80211 dropped, or a vap left in RUN with no BSS; 0 switches it off; run on the Pi 4 and the Zero 2 W; loader tunable only |
-| `ap_cac_max` | 660 | access point on a radar channel (never run): seconds a start may wait for the channel to be in service, 0 no limit; *live* |
+| `ap_cac_max` | 660 | access point on a radar channel: seconds a start may wait for the channel to be in service, 0 no limit; *live* |
 | `ap2_absorb` | 1 | second interface (never run): 1 absorbs net80211's parking of a vap; *live* |
 | `ap2_follow` | 1 | second interface: 1 restarts the access point on the station's channel after a station join; *live*; never run |
 | `ap2_stop_on_move` | 1 | second interface: 1 stops the access point's BSS before a station join on another channel; *live*; never run |
@@ -465,7 +465,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Second interface (never run) | `iface_ver`, `iface_ifidx`, `iface_bsscfg` |
 | Second interface, access point (never run) | `ap2_follows`, `ap2_restores` |
 | Access point (run on the Zero 2 W) | `ap_running`, `ap_gen`, `ap_channel`, `ap_bss_starts`, `ap_bss_failed`, `ap_joins`, `ap_rejoins`, `ap_leaves`, `ap_join_bad`, `ap_kicks`, `ap_cmd_dropped`, `ap_hide_live_sent`, `ap_hide_live_failed`, `ap_up_retries` |
-| Access point, wide and DFS channels (never run) | `chanspecs`, `ap_chanspec`, `ap_dfs_state`, `ap_dfs_stops` |
+| Access point, wide and DFS channels | `chanspecs`, `ap_chanspec`, `ap_dfs_state`, `ap_dfs_stops` |
 | Country (run on three boards) | `country_claim` |
 | Station join (run on three boards) | `join_ie_differs`, `join_ie_rejoins`, `join_unsolicited` |
 | Station join (never run) | `join_seq_bursts`, `join_seq_burst_probes` |
@@ -577,7 +577,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
   `ap_up_retries` counts interface-ups net80211 dropped because the vap was not in INIT and the driver started again, with the line `is up but net80211 dropped its start`. It stays 0 with `ap_up_retry` 0 ([hostap-net80211.md](hostap-net80211.md) section 1.6).
 
-- Access point, wide and DFS channels (never run): `chanspecs` gives counts of the firmware's last `chanspecs` list per width, skipped entries (among them a chanspec with a control channel above 255, or 2.4 GHz at 80 or 160 MHz, which is refused), and 5 GHz channels marked radar and not for an access point; `not read` with `ap_wide` 0. `ap_chanspec` is the chanspec sent at the last BSS start; the one read back is in the log. `ap_dfs_state` is `none`, `cac` (data gate closed, waiting for the firmware), `service`, or `stopped`, which is kept until the next start. `ap_dfs_stops` counts BSS stops on a radar channel; the reason is in the log.
+- Access point, wide and DFS channels: `chanspecs` gives counts of the firmware's last `chanspecs` list per width, skipped entries (among them a chanspec with a control channel above 255, or 2.4 GHz at 80 or 160 MHz, which is refused), and 5 GHz channels marked radar and not for an access point; `not read` with `ap_wide` 0. `ap_chanspec` is the chanspec sent at the last BSS start; the one read back is in the log. `ap_dfs_state` is `none`, `cac` (data gate closed, waiting for the firmware), `service`, or `stopped`, which is kept until the next start. `ap_dfs_stops` counts BSS stops on a radar channel; the reason is in the log.
 
 - Station join: one status 6 event has been seen on a board, in a load on the Pi 4; the join went on (measured).
 

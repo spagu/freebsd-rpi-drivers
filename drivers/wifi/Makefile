@@ -28,6 +28,7 @@ test:
 	sh tests/test_board_report.sh
 	sh tests/test_self_test.sh
 	sh tests/test_hostap_test.sh
+	sh tests/test_dfs_wide_check.sh
 	sh tests/test_hostap_scen.sh
 	sh tests/test_hostap_klog.sh
 	sh tests/test_hostap_ap5.sh

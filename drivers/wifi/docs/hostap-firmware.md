@@ -138,7 +138,7 @@ Event numbers from OpenBSD `bwfmreg.h` **[O]**. The 48-byte event message is dec
 | --- | --- | --- |
 | bands | 2.4 and 5 GHz (`dualband`) **[R]**; station mode lists 11 and 25 channels **[R]** | 2.4 GHz only (no `dualband`) **[R]** |
 | width | the module offers 20 MHz, and 40 and 80 MHz at 5 GHz with `hw.cywfm.ap_wide=1` ([hostap-wide-dfs.md](hostap-wide-dfs.md)) **[R]** | 20 MHz in the module **[R]**; 40 MHz **[U]** |
-| DFS channels | the firmware build has `dfsradar` and `cap` has `802.11h` **[R]**; how `per_chan_info` marks radar (`0x8`) and passive (`0x20`) channels, how the firmware runs the channel availability check and reports `DFS_AP_STOP` is **[U]**. The firmware decides ([hostap-dfs.md](hostap-dfs.md)) | - |
+| DFS channels | the firmware build has `dfsradar` and `cap` has `802.11h` **[R]**; `per_chan_info` marks radar (`0x8`) and passive (`0x20`) channels and the firmware runs the 61 s channel availability check by itself **[M]**; its report of `DFS_AP_STOP` is **[U]**. The firmware decides ([hostap-dfs.md](hostap-dfs.md)) | - |
 | stations | `maxassoc` **[U]** | `maxassoc` **[U]** |
 | other | `cap` lacks `mbss`, `rsdb`: one BSS | single stream (`clm_ss_siso` in the build tag) **[R]** |
 

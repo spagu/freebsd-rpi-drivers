@@ -5,8 +5,12 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Tested
+- Pi 4, access point on 40 and 80 MHz and on DFS channel 52 (1.0.0, GB, no client): chanspec `0xd826`, `0xe02a` and `0xe32a` sent and read back; the firmware ran the 61 s channel availability check itself and reported the channel in service; `bw_cap`, `chanspecs`, `per_chan_info`, `dfs_status` and `rxchain` read (`docs/boards.md`, `docs/hostap-test-plan.md`, `docs/hostap-wide-dfs.md`, `docs/hostap-dfs.md`). A client on 5 GHz has not joined.
 - 1.0.0 loaded at boot on the Pi 3 B, Zero 2 W, Pi 4 and Pi 5 and reloaded by hand. The chip's own address stays on the Pi 3 B, Zero 2 W and Pi 4 (`hw.cywfm.mac_source` `chip`); the Pi 5 takes the board address and a new lease. One unload on the Pi 3 B ended in a kernel panic (`docs/boards.md`).
 - Pi 4: the NVRAM default address did not come up in 28 loads with `hw.cywfm.monitor` 1 (`docs/mac-address.md`).
+
+### Added
+- **`tools/dfs-wide-check.sh`**: the DFS and wide channel checks on a board that has only its Wi-Fi link: a start on channel 52 or on 40 and 80 MHz channels from a detached script, a dead-man that restores the station, firmware reads and the log.
 
 ### Changed
 - **`patches/bcm2835_sdhci-shared-irq.patch`** replaces `bcm2835_sdhci-shared-irq.diff`: the same change as a `git format-patch` commit against FreeBSD `main`, as FreeBSD Bugzilla asks for. It still applies to 15.1 with `patch -p1`.

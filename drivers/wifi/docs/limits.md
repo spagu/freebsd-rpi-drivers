@@ -29,8 +29,8 @@ What the module cannot do, what is not written and what has not passed on a boar
 The code compiles; none of these has passed on a board. 
 
 - **Access point on the Pi 4 with a client:** it started and stopped its networks, nothing joined ([boards.md](boards.md)).
-- **Access point on 40 and 80 MHz** at 5 GHz, behind `hw.cywfm.ap_wide` ([hostap-wide-dfs.md](hostap-wide-dfs.md)).
-- **Access point on DFS channels** ([hostap-dfs.md](hostap-dfs.md)).
+- **Access point on 40 and 80 MHz** at 5 GHz, behind `hw.cywfm.ap_wide`: starts on the Pi 4 with the chanspec read back, no client has joined ([hostap-wide-dfs.md](hostap-wide-dfs.md)).
+- **Access point on DFS channels:** on the Pi 4 the firmware ran the 61 s CAC on channel 52 and reported the channel in service; no client has joined, and radar is not tested ([hostap-dfs.md](hostap-dfs.md)).
 - **A second interface on one chip:** an access point beside the station ([multi-vap.md](multi-vap.md)).
 - **`hw.cywfm.glom_rx` at 5 GHz on the Pi 4:** the board did not get onto channel 36 ([glom.md](glom.md), section 6).
 - **`hw.cywfm.join_seq_burst`:** the probe burst before the first join after a load, off by default ([sysctl.md](sysctl.md)).

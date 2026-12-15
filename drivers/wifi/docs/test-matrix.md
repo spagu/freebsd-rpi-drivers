@@ -19,6 +19,7 @@ Runs behind the tables, by module version:
 - g1, the Pi 3 Model B (`0.22.20-t97`): `tools/rf-survey.sh` `scan` and `monitor` at 2.4 GHz.
 - g2, the Pi 3 Model B (`0.22.21-t98`): the scan counter and the scan record debug line, 20 reload cycles with the network, `tools/rf-survey.sh monitor`, the restore under a TERM signal, a 60 s monitor capture on channel 1, the scan list at cold starts.
 - e21, the Pi 5 (`0.22.21-t98`): 20 reload cycles with the network, the monitor interface, `tools/rf-survey.sh`, the access point with clients (the Pi 4 and the Pi 3 Model B as stations, also on `0.22.21-t98`).
+- b25, the Pi 4 (`1.0.0`): the access point on 40 and 80 MHz and on DFS channel 52, no client.
 - b24, the Pi 4 (`0.22.21-t98`): 20 reload cycles with the network, `tools/rf-survey.sh` `scan` and `monitor` at 2.4 and 5 GHz, the monitor interface on channels 11 and 36, the board's Wi-Fi address in the loads of all three.
 - b23, e22 and g3, IPv6 as a station on the Pi 4, the Pi 5 and the Pi 3 Model B, with the boot modules of the cards (`0.22.11-t88`, `0.22.11-t88`, `0.22.18-t95`).
 
@@ -117,8 +118,8 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.pa
 | `hostap`, hidden SSID on a running BSS without a restart (`ap_hide_live`) | ◐ | ◐ | · | · |
 | `hostap`, no open BSS after `hostapd` stops | ✓ | ✓ | · | ✓ |
 | `hostap`, interface-up started again (`ap_up_retry`) | ◐ | ◐ | · | · |
-| 40 and 80 MHz (`ap_wide`) | · | n/a | · | n/a |
-| DFS channels | · | n/a | · | n/a |
+| 40 and 80 MHz (`ap_wide`) | ◐ | n/a | · | n/a |
+| DFS channels | ◐ | n/a | · | n/a |
 | Second interface, station and access point | · | · | · | · |
 | `hostap`, remove a station (`ap_kicks`) | · | ✓ | · | · |
 | `hostap`, stop and start of the access point, client returns | · | ✓ | · | · |
@@ -168,7 +169,11 @@ Cells whose newest run is below `0.22` carry no note: the records of those runs 
   - Station, `join_ie_rejoin` 1 with a matching element ◐ (`join_ie_differs` and the rejoin rows): 3 loads on the home network, 0 rejoins, ping 20 of 20 (one run 19 of 20). Holds of 15 minutes 899 of 900 and 887 of 900 pings. The rejoin itself was not run on the Pi 4.
   - Monitor ◐: `channel 6 up` right after create on channel 6 in 20 of 20 loads without a country and 20 of 20 with `country GB`; widths with `ap_wide` 1 gave chanspec 0xd826, 0xd926, 0xe02a and 0xd024 with frames on each; channels 1 and 11 switched every 2 s for 30 s: 1014 frames, 0 with another frequency. Carried from earlier runs: the frame format decoded (channel 11 1006 frames and channel 36 2587 frames, FCS right on all), `wlanmode monitor` refused with the default, 5 cycles clean, a 900 s hold with ping 900 of 900.
   - Partial because channels 100, 52 and 120 gave no frames, and no station ran beside the monitor interface. The monitor probe row stays `·` on the Pi 4.
-  - Not run: a client of any kind, 40 and 80 MHz as access point, DFS, a second interface, SD card writes.
+  - Not run: a client of any kind, a second interface, SD card writes.
+- P4 15.1 access point on 40 and 80 MHz and on a DFS channel ◐, run b25 (`1.0.0`, no client; the board has only its Wi-Fi link, so the starts ran detached with a dead-man):
+  - 40 and 80 MHz: `36:ht/40`, `36:vht/80` and `48:vht/80` started with chanspec `0xd826`, `0xe02a` and `0xe32a`, each read back equal; `1:ht/40` ran at 20 MHz on channel 1. Firmware reads: layout 2, `nmode` 1, `vhtmode` 1, `bw_cap` `0x7` (5 GHz) and `0x1` (2.4 GHz), `rxchain` 1, 66 chanspecs in GB.
+  - DFS: channel 52 (GB): `per_chan_info` `0x2f`, `dfs_status` state 1 for 61 s, then state 2 and the data gate open; a second start after a stop ran a new CAC.
+  - Not run: a client on 5 GHz (beacons during the CAC, joins, traffic at 40 and 80 MHz), radar.
 - Z 15.1 monitor interface ◐ (`hw.cywfm.monitor`; d18 and d19 `0.22.0-t76`, d21 `0.22.2-t78`, d22 `0.22.3-t79`, d27 `0.22.9-t86`; no station during the monitor phases):
   - Measured, d21: frames without the FCS, 539 frames in 20 s, 181 beacons, ACK and CTS 10 bytes, radiotap flags 0. Measured, d22: the first channel set after create lands on the requested channel, 10 of 10; `tcpdump -y IEEE802_11_RADIO` captured 20 of 20 requested frames, twice, and a plain `tcpdump -i wlan0` 0 frames.
   - Measured, d18 and d19: with the tunable at 0 `wlanmode monitor` refused 1 of 1 and the station joined, ping 20 of 20. Channel 11, 15 s: 640 frames, 141 beacons decoded; 20 s: 981 frames, signal on 981 (-100 to -39 dBm). Channels 6, 1, 11 read back as chanspec 0x1006, 0x1001, 0x100b, `chan_errors` 0. 5 of 5 create, capture, destroy cycles clean; ping 20 of 20 afterwards.
@@ -239,7 +244,7 @@ Cells whose newest run is below `0.22` carry no note: the records of those runs 
   - `0.22.5-t82`: ran on the Pi 4 (b18, first join) and the Zero 2 W (d23).
   - `0.22.4-t81`: ran on the Pi 4 and the Zero 2 W (b17, d22).
   - `0.22.3-t79`: the monitor width and channel writer ran on the Pi 4 only.
-  - Also in the `·` rows: DFS and wide channels as an access point ([hostap-wide-dfs.md](hostap-wide-dfs.md)), offloads beside an access point, the card interrupt as a wake for bus sleep.
+  - Also in the `·` rows: offloads beside an access point, the card interrupt as a wake for bus sleep.
 
 ## Run key
 
@@ -305,6 +310,7 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | b23 | P4 15.1 | `0.22.11-t88` (boot module) | [boards.md](boards.md#pi-4-ipv6-as-a-station-02211-t88): the three address kinds, `ping6` 20 of 20 to the router, outside the LAN and to the Pi 3 Model B |
 | b24 | P4 15.1 | `0.22.21-t98` (`mmcbr`), built on the board; the boot module `0.22.11-t88` | [boards.md](boards.md#pi-4-reload-gate-monitor-signal-survey-and-wi-fi-address-02221-t98): 20 of 20 reload cycles with the network, ping 50 of 50 in 18; `tools/rf-survey.sh` `scan` (8 of 8 forced scans) and `monitor` (7 of 7 channels, 5874 frames); monitor interface 10 of 10 loads on channels 11 and 36; the NVRAM default as the board's address in 3 of 3 series of loads with `hw.cywfm.monitor` 1 and in none of the 20 with the network; 0 panics |
 | g3 | P3 15.1 | `0.22.18-t95` (boot module) | [boards.md](boards.md#pi-3-model-b-ipv6-as-a-station-02218-t95): the three address kinds, `ping6` 20 of 20 to the router, outside the LAN and to the Pi 4 |
+| b25 | P4 15.1 | `1.0.0` (boot module) | [boards.md](boards.md#pi-4-dfs-and-wide-access-point-channels-100): `ap_wide` 1 starts on 36:ht/40, 36:vht/80, 48:vht/80 and 1:ht/40, firmware reads of the width and channel variables, channel 52 CAC (two runs), no client |
 | d30 | Z 15.1 | `0.22.14-t91` (`mmcbr`) | [boards.md](boards.md#zero-2-w-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 and B2, 20 cycles each |
 | e20 | P5 15.1 | `0.22.14-t91` (`mmcbr`, two builds) | [boards.md](boards.md#pi-5-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 (20 cycles on each build) and B2 (20 cycles on each build) |
 
@@ -339,7 +345,7 @@ Newest runs per feature, by key. Runs below `0.22` are named without results.
 - **Access point:** d13, d14, d16, d17, d20 on the Zero 2 W (access point side only); the Pi 4 as access point (b13, b16): the BSS started and stopped, no client joined; d21 for the later joins; e21 on the Pi 5 with the Pi 4 and the Pi 3 Model B as clients (open, WPA2-PSK, 2.4 and 5 GHz). [hostap-test-plan.md](hostap-test-plan.md) sections 9 and 10.
 - **`ap_hide_live`, no open BSS after `hostapd` stops:** d16, b12, b13, d20, b16.
 - **Pi 5 on 15.1:** e18 (boot from `rc.conf`, board profile, firmware start, WPA2-PSK join, DHCP, 3 pings) and e19 (reload, delayed first joins, the teardown race, `btc_mode`) and e20 (external SAE steps B1 and B2) and e21 (reload, monitor interface, signal survey, access point with clients) and e22 (IPv6). Every other cell of the column is `·`, ◐ or n/a.
-- **Never run (`·`):** 40 and 80 MHz and DFS channels as an access point, the second interface ([hostap-wide-dfs.md](hostap-wide-dfs.md), [hostap-dfs.md](hostap-dfs.md), [multi-vap.md](multi-vap.md)); WEP and TKIP join as a station on the Pi 4 and the Zero 2 W; scan of TKIP-only, WEP and mixed-TKIP networks and an open-network join on all three boards under 15.1; any client of the Pi 4 as access point; the card-install script; `pi5_wl_on`; `join_seq_burst`; a real trap on the Zero 2 W, the real `bus`, `frames` and `stall` faults.
+- **Never run (`·`):** 40 and 80 MHz and DFS channels as an access point on the Pi 5, the second interface ([hostap-wide-dfs.md](hostap-wide-dfs.md), [hostap-dfs.md](hostap-dfs.md), [multi-vap.md](multi-vap.md)); WEP and TKIP join as a station on the Pi 4 and the Zero 2 W; scan of TKIP-only, WEP and mixed-TKIP networks and an open-network join on all three boards under 15.1; any client of the Pi 4 as access point; the card-install script; `pi5_wl_on`; `join_seq_burst`; a real trap on the Zero 2 W, the real `bus`, `frames` and `stall` faults.
 
 ## What the table shows
 
@@ -348,11 +354,11 @@ The two tables hold 78 feature rows and 4 configurations: 312 cells. The six row
 | Result | Cells |
 | --- | --- |
 | ✓ run and passed | 99 |
-| ◐ partly run | 51 |
+| ◐ partly run | 53 |
 | ✗ run and failed | 0 |
-| · code in the module, never run there | 141 |
+| · code in the module, never run there | 139 |
 | n/a | 21 |
 
-Per configuration, ✓ / ◐ / ✗ / ·: P4 15.1 30 / 22 / 0 / 23; Z 15.1 33 / 18 / 0 / 19; P5 15.1 12 / 7 / 0 / 57; P3 15.1 24 / 4 / 0 / 42. The n/a cells per configuration: 3, 8, 2 and 8.
+Per configuration, ✓ / ◐ / ✗ / ·: P4 15.1 30 / 24 / 0 / 21; Z 15.1 33 / 18 / 0 / 19; P5 15.1 12 / 7 / 0 / 57; P3 15.1 24 / 4 / 0 / 42. The n/a cells per configuration: 3, 8, 2 and 8.
 
-150 cells have a run behind them. Of the 78 rows, 14 have no ✓ or ◐ in any column. The Pi 5 column has the boot, the scan, the WPA2-PSK join, DHCP, IPv6, the reload, the delayed first joins, the teardown race, `btc_mode`, the external SAE steps B1 and B2, the monitor interface, the signal survey and the access point with clients (open, and WPA2-PSK in part); everything else on it is still to run. Counted from the tables by script.
+152 cells have a run behind them. Of the 78 rows, 12 have no ✓ or ◐ in any column. The Pi 5 column has the boot, the scan, the WPA2-PSK join, DHCP, IPv6, the reload, the delayed first joins, the teardown race, `btc_mode`, the external SAE steps B1 and B2, the monitor interface, the signal survey and the access point with clients (open, and WPA2-PSK in part); everything else on it is still to run. Counted from the tables by script.

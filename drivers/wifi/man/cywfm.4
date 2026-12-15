@@ -1204,8 +1204,7 @@ way; a reader that prints
 is the open measurement.
 .Pp
 Variables of features that are off by default or never ran on a board (second
-interface, access point on wide and DFS channels, hidden SSID without a
-restart) exist; their counters stay at zero.
+interface, hidden SSID without a restart) exist; their counters stay at zero.
 .Pp
 .Va hw.cywfm.ap_bss_failed
 counts BSS starts that failed or were refused before any command.
@@ -1748,8 +1747,8 @@ Not shown working on a board, although the code is in the module:
 .It
 access point mode with WPA-PSK (TKIP) and static WEP (one join each, 40-bit
 open key for WEP, no rekey, no TCP), WPA/WPA2 mixed with TKIP in both elements
-(listed by a scan 3 of 3, not joined), on 40 and 80 MHz and
-DFS channels (never run), and
+(listed by a scan 3 of 3, not joined), a client on 40 and 80 MHz and
+DFS channels (the Pi 4 started them, nothing joined), and
 a second interface beside the station (never run);
 .It
 WEP and WPA-PSK with TKIP as a station: none on any board under 15.1;

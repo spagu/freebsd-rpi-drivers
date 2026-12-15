@@ -2,7 +2,7 @@
 
 The ordered checklist for the session that settles what [hostap-firmware.md](hostap-firmware.md), [hostap-firmware-security.md](hostap-firmware-security.md), [hostap-net80211.md](hostap-net80211.md) and [hostap-net80211-hostapd.md](hostap-net80211-hostapd.md) leave open.
 
-The first run used other roles and another channel than planned (section 9): open, WPA2, TKIP only, WEP and mixed ran. Wide channels, DFS and the second interface (sections 6 and 7) did not.
+The first run used other roles and another channel than planned (section 9): open, WPA2, TKIP only, WEP and mixed ran. Wide channels and DFS ran on the Pi 4 as an access point with no client (section 6); the second interface (section 7) did not.
 
 The access point code of the module (`driver/cywfm_ap*.c`) is compiled on a 15.1 board with no warnings, and the kit `tools/hostap-test.sh` is host-tested with stub commands (`tests/test_hostap_test.sh`).
 
@@ -132,35 +132,35 @@ Sources: **F** [hostap-firmware.md](hostap-firmware.md) (section in brackets), *
 | N11 | Automatic channel; risk 8 (1.4) | 11 | refused or a scan and a BSS: noted; a hang: refuse `channel any` in the first version |
 | N14 | net80211 does not remove an idle station (`FEXT_INACT` off) (1.2) | 3 | the station stays past `ifconfig wlan0 inact` (default 300 s): as designed |
 
-## 6. Wide channels and DFS channels (prepared, never run)
+## 6. Wide channels and DFS channels (measured on the Pi 4, no client)
 
-The code for wide and DFS channels (`driver/cywfm_wlchan.c`, `cywfm_wide.c`, `cywfm_widechan.c`, `cywfm_wldfs.c`, `cywfm_apdfs.c`) was compiled on the Pi 4 with 0 errors and 0 warnings and never loaded. Pi 4 as access point, country GB (then DE for W4), client as in section 1 but on 5 GHz: the Pi 5 (the Zero 2 W has no 5 GHz band). Probes read with `sysctl hw.cywfm.fw_get=...` ([sysctl.md](sysctl.md)). Little-endian inputs: band 5 GHz `01000000`, chanspec `0xd034` (52) `34d00000`.
+The code for wide and DFS channels (`driver/cywfm_wlchan.c`, `cywfm_wide.c`, `cywfm_widechan.c`, `cywfm_wldfs.c`, `cywfm_apdfs.c`) ran on the Pi 4 (1.0.0, country GB) as an access point with no client: the checks below marked **[M]** were read on the board, those marked **[U]** need a 5 GHz client (the Pi 5 or another board) and are open. The Pi 4 has only its Wi-Fi link, so every start ran from `tools/dfs-wide-check.sh` under `daemon(8)` with a dead-man that runs `hostap-test.sh home` after its limit; the restore was checked first with a start on channel 1 and with a run killed in the middle (the dead-man put the station back after 2 min). Run it on the board as `daemon -f -o /tmp/out sh tools/dfs-wide-check.sh dfs -y` (or `wide`, or `dry` for the restore alone); the log is `/tmp/cywfm-dfswide.log`. Probes are read with `sysctl hw.cywfm.fw_get=...` ([sysctl.md](sysctl.md)). Little-endian inputs: band 5 GHz `01000000`, chanspec `0xd034` (52) `34d00000`.
 
 **Check first, in this order:** (1) with the default `hw.cywfm.ap_wide=0`, station mode on both boards (`tools/self-test.sh`, W11), (2) the attach lines with `ap_wide=1` (`cywfm: wide: layout ...`, `chanspecs ...`, `com capabilities ...`, `channel table ...`), (3) on channel 52: **no beacon on the client during the first minute after the start**, then the `dfs_status` lines.
 
 | No. | Probe | Outcome and meaning |
 | --- | --- | --- |
-| W1 | `fw_get=1` | `02000000`: chanspec layout 2, as assumed; `01000000`: layout 1, `ap_wide` offers nothing wide (logged `layout 1`) |
-| W2 | `fw_get=nmode`, `fw_get=vhtmode` (both boards) | 1 / 1 on the Pi 4: HT and VHT; the attach line `offered: HT yes, 40 MHz yes, VHT 80 MHz yes` must agree |
-| W3 | `fw_get=bw_cap+01000000` | `0x7`: 20, 40, 80; errno 45: the attach line shows `mimo_bw_cap` instead, and no 80 MHz is offered |
-| W4 | `fw_get=chanspecs/x` with GB, then DE | count and words; `hw.cywfm.chanspecs` and the `channel table ... removed` line change with the country |
-| W5 | `fw_get=chanspecs+00e00000` | only 5 GHz 80 MHz entries: the filter input works; the module sends an all-zero filter either way |
-| W6 | `fw_get=rxchain` | 1: one stream, as `ic_txstream` 1 |
-| W7 | `kenv hw.cywfm.ap_wide=1`, load, access point `channel 36:ht/40` | log `chanspec 0xd826 sent, 0xd826 read back`; another value read back: the firmware runs another width |
-| W8 | client board: join, `hw.cywfm.link_chan`, `ifconfig -v wlan0 list scan` on the client | the client reports a 40 MHz chanspec and HT operation with the secondary channel above: the firmware builds the elements |
-| W9 | `channel 36:vht/80` and `channel 48:vht/80` | `0xe02a` and `0xe32a` sent and read back; client as W8 at 80 MHz |
-| W10 | `channel 1:ht/40` | `ifconfig` refuses it (no 2.4 GHz HT40 entry in the table); the driver would refuse it too |
+| W1 | `fw_get=1` | **[M]** `02000000`: layout 2, as assumed (`wide: layout 2` in the attach line) |
+| W2 | `fw_get=nmode`, `fw_get=vhtmode` (both boards) | **[M]** 1 / 1 on the Pi 4; the attach line says `offered: HT yes, 40 MHz yes, VHT 80 MHz yes`. The Zero 2 W was not read |
+| W3 | `fw_get=bw_cap+01000000` | **[M]** `0x7` at 5 GHz (20, 40, 80); `bw_cap+02000000` (2.4 GHz) reads `0x1` (20 only); `mimo_bw_cap` reads 0 |
+| W4 | `fw_get=chanspecs/x` with GB, then DE | **[M]** GB: 66 words = 13 at 2.4 GHz and 19 at 5 GHz (36-64, 100-140) at 20 MHz, 18 at 40 MHz, 16 at 80 MHz (centres 42, 58, 106, 122); no channel 149-165. DE: the same count (66), and `per_chan_info` of 52 and 100 the same `0x2f`: the country change did not change the list |
+| W5 | `fw_get=chanspecs+00e00000` | **[M]** count 16, only 80 MHz entries: the filter works; the module sends an all-zero filter either way |
+| W6 | `fw_get=rxchain` | **[M]** 1 (`txstreams` also 1): one stream, as `ic_txstream` 1 |
+| W7 | `kenv hw.cywfm.ap_wide=1`, load, access point `channel 36:ht/40` | **[M]** `chanspec 0xd826 sent, 0xd826 read back`, `ifconfig` shows `ht/40+`; `per_chan_info` of 36 and 40 `0x7`. The chanspec alone is enough: no width variable is needed |
+| W8 | client board: join, `hw.cywfm.link_chan`, `ifconfig -v wlan0 list scan` on the client | **[U]** needs a 5 GHz client; not run |
+| W9 | `channel 36:vht/80` and `channel 48:vht/80` | **[M]** `0xe02a` and `0xe32a` sent and read back, `ifconfig` shows `vht/80+`; `per_chan_info` of 36-48 `0x7`. Client at 80 MHz: **[U]**, not run |
+| W10 | `channel 1:ht/40` | **[M]** `ifconfig` does not refuse it: the BSS starts on channel 1 at 20 MHz, chanspec `0x1001` sent and read back (`ifconfig` shows `ht/20`) |
 | W11 | station mode with `ap_wide` 0 and 1, both boards | `tools/self-test.sh` passes as before; `ifconfig wlan0` shows no HT flags on the station vap; only `ifconfig wlan0 list chan` lists more entries with 1 |
-| D1 | `fw_get=245` | spectrum management mode, noted (the module sends none) |
-| D2 | `fw_get=242` | radar detector: 1 on; 0: the firmware may switch it on at the start, see D6 |
-| D3 | access point `channel 52 up` (20 MHz, `ap_wide` 0 is enough) | log `channel 52: per_chan_info 0x...` with bit `0x8`, then `DFS: chanspec 0xd034 is a radar channel`; `hw.cywfm.ap_dfs_state` `cac` |
-| D4 | during D3: `fw_get=dfs_status/x` | 12 bytes, state 1 (CAC); errno 45: the log says `dfs_status state -1 (unsupported by the firmware)` and the gate opened at once: the firmware's state cannot be followed; `state -2 (not read)` (timeout, other error, short answer): the gate stays closed and `ap_cac_max` ends the start |
-| D5 | client: `ifconfig wlan0 scan` every 5 s from the start of D3 | **no beacon of the test network for at least 60 s** (the CAC); a beacon earlier: the firmware does not wait; stop the session and report it |
-| D6 | D3 continued | `dfs_status state 2 at N s`, `in service after N s: data gate open`, N at least 60; client joins and pings |
+| D1 | `fw_get=245` | **[M]** 1 on the Pi 4, noted (the module sends none) |
+| D2 | `fw_get=242` | **[M]** 0 before the start (the firmware ran the CAC all the same, see D4) |
+| D3 | access point `channel 52 up` (20 MHz, `ap_wide` 0 is enough) | **[M]** `per_chan_info` of 52 reads `0x2f` (valid, country, 5 GHz, radar, passive) before the start; the log has `channel 52: per_chan_info 0x2f`, then `chanspec 0xd034 sent, 0xd034 read back`, `DFS: chanspec 0xd034 is a radar channel`; `ap_dfs_state` `cac` at once, `ifconfig` status `running` |
+| D4 | during D3: `fw_get=dfs_status/x` | **[M]** the firmware knows `dfs_status` and answers state 1 (CAC) from the start: `01000000 de3f0000 00000000` at 16 s, `bc7f0000` (32.7 s) at 33 s, `04bf0000` (48.9 s) at 49 s, so the second word counts milliseconds and the third (cleared chanspec) is 0. Other outcomes: errno 45: the log says `dfs_status state -1 (unsupported by the firmware)` and the gate opened at once: the firmware's state cannot be followed; `state -2 (not read)` (timeout, other error, short answer): the gate stays closed and `ap_cac_max` ends the start |
+| D5 | client: `ifconfig wlan0 scan` every 5 s from the start of D3 | **[U]** needs a 5 GHz client: no beacon for at least 60 s expected; not run. What the Pi 4 shows alone: `dfs_status` stays in state 1 for 61 s (D6) |
+| D6 | D3 continued | **[M]** `dfs_status state 2 at 61 s`, `the firmware reports the channel in service after 61 s: data gate open` (61 s in both runs); `dfs_status` then reads `02000000 <ms in service> 34d00000` (state 2, cleared chanspec `0xd034`); `per_chan_info` of 52 reads `0xf` (the passive bit gone); chanspec read back `0xd034`. A client that joins and pings: **[U]**, not run |
 | D7 | as D3 on 124 (GB, DE) | a longer wait (about 600 s); `ap_cac_max` 660 must cover it |
 | D8 | radar simulation | prepared only: needs `SET_RADAR` 2 (243), a write `fw_get` refuses; no write path in this module |
 | D9 | real radar | not possible here (lab with a radar signal generator) |
-| D10 | after a stop: `channel 52 up` again | per_chan_info `0x10` (inactive): refused with `the firmware does not permit it`; later allowed again |
+| D10 | after a stop: `channel 52 up` again | **[M]** after a normal stop (no radar) `per_chan_info` reads `0xf`, not `0x10`: the channel is not refused, the start runs a new CAC (`state 1 at 0 s`). `0x10` after real radar: **[U]** (D9) |
 
 ## 7. A second interface beside the station (prepared, never run)
 
@@ -289,7 +289,7 @@ The first run did not use the roles of section 1: the Zero 2 W was the access po
 
 ## 10. Retest: Zero 2 W as access point, Pi 5 as client, roles swapped
 
-The retest repeated section 9 with the roles swapped in one run. The results of that run, made with an earlier module, are not kept here. What still holds: the lost frames were the Zero 2 W's in both roles, so the loss follows its transmitter (cause open; the README names the limit); `ignore_broadcast_ssid` in the hostapd configuration does nothing with `driver=bsd`, while `ifconfig wlan0 hidessid` works and restarts a running BSS; `ap_kicks` counts every removal sent, hostapd's own after a handshake timeout too. Open: TKIP and WEP joins against the Pi 5 observer (see section 13), 5 GHz, 40 and 80 MHz, DFS, a second interface, K4 to K6, TCP rates.
+The retest repeated section 9 with the roles swapped in one run. The results of that run, made with an earlier module, are not kept here. What still holds: the lost frames were the Zero 2 W's in both roles, so the loss follows its transmitter (cause open; the README names the limit); `ignore_broadcast_ssid` in the hostapd configuration does nothing with `driver=bsd`, while `ifconfig wlan0 hidessid` works and restarts a running BSS; `ap_kicks` counts every removal sent, hostapd's own after a handshake timeout too. Open: TKIP and WEP joins against the Pi 5 observer (see section 13), a client on 5 GHz channels, 40 and 80 MHz and DFS, a second interface, K4 to K6, TCP rates.
 
 ## 11. Running the rows with the kit
 

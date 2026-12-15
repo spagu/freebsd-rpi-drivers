@@ -1,6 +1,6 @@
 # Access point mode: DFS channels (part 2)
 
-How the access point of `cywfm` runs on the 5 GHz channels that need radar detection (DFS: 52-64 and 100-144) on the CYW43455 (Pi 4, Pi 5). Wide channels, chanspecs and the channel table are in the first part, [hostap-wide-dfs.md](hostap-wide-dfs.md), which also defines the marks **[O] [H] [S] [R] [U]**. The Zero 2 W has no 5 GHz band and is not concerned. The code was compiled on the Pi 4 (FreeBSD 15.1, 0 errors, 0 warnings) and **has never run on a board**.
+How the access point of `cywfm` runs on the 5 GHz channels that need radar detection (DFS: 52-64 and 100-144) on the CYW43455 (Pi 4, Pi 5). Wide channels, chanspecs and the channel table are in the first part, [hostap-wide-dfs.md](hostap-wide-dfs.md), which also defines the marks **[O] [H] [S] [R] [U]**. The Zero 2 W has no 5 GHz band and is not concerned. The code was compiled on the Pi 4 (FreeBSD 15.1, 0 errors, 0 warnings) and ran there as an access point on channel 52 without a client (marks **[M]**, [boards.md](boards.md), "Pi 4: DFS and wide access point channels"); the first minute as seen from a client is open.
 
 **Decision (project owner).** Regulatory behaviour belongs to the firmware: the chip's firmware and its regulatory data (CLM) are the certified layer. The driver adds no prohibition of its own on top of the firmware, has no switch that turns DFS on or off, and forces nothing past it. It only passes the country (`hw.cywfm.country` or `ifconfig wlan0 country`, as before) and follows what the firmware reports.
 
@@ -13,9 +13,9 @@ How the access point of `cywfm` runs on the 5 GHz channels that need radar detec
 | OpenBSD | no DFS logic at all; access points at 20 MHz on any channel; events 64-66 defined in `bwfmreg.h` (720-722), not handled | **[O]** |
 | commands | `GET_RADAR` 242, `SET_RADAR` 243, `SET_SPECT_MANAGMENT` 244, `GET_SPECT_MANAGMENT` 245, `GET_BANDLIST` 140, `GET_BAND` 141; the same numbers in the header of the `release-v1.94.0` host driver and of the current one, and 140, 201, 217 there match this repo | **[H]** |
 | values | radar detector: 0 off, 1 on, 2 simulated (`WL_RADAR_DETECTOR_*`, `WL_RADAR_SIMULATED`); spectrum management: 0 off, 1 loose 802.11h, 2 strict 802.11h, 3 strict 802.11d, 4 loose 802.11h with 802.11d (`SPECT_MNGMT_*`) | **[H]** |
-| DFS status | `wl_dfs_status_t`: state (32 bits), duration (32 bits), cleared chanspec (16 bits), pad; states 0 idle, 1 pre-ISM CAC, 2 in-service monitoring, 3 CSA, 4 post-ISM CAC, 5 pre-ISM out-of-channel, 6 post-ISM out-of-channel. The variable name (`dfs_status`) and the unit of the duration are **[U]** | **[H]** |
+| DFS status | `wl_dfs_status_t`: state (32 bits), duration (32 bits), cleared chanspec (16 bits), pad; states 0 idle, 1 pre-ISM CAC, 2 in-service monitoring, 3 CSA, 4 post-ISM CAC, 5 pre-ISM out-of-channel, 6 post-ISM out-of-channel. On the Pi 4 the variable is `dfs_status`, 12 bytes, and the duration counts milliseconds **[M]** | **[H]**, **[M]** |
 | events | `DFS_AP_STOP` 65 "AP stopped due to DFS", `DFS_AP_RESUME` 66 "AP resumed due to DFS", `CSA_COMPLETE_IND` 80 | **[H]**; 65, 66 also **[O]** |
-| CAC times | `dfs_preism` and `dfs_postism` appear in none of the sources read: name, unit and existence **[U]** | **[U]** |
+| CAC times | `dfs_preism` and `dfs_postism` appear in none of the sources read: name, unit and existence **[U]**. The CAC on channel 52 (GB) took 61 s in two runs **[M]** | **[U]**, **[M]** |
 | regulatory data | the Pi 4 loads a CLM blob at bring-up (`clmload`, `cywfm_firmware.c`); which channels it marks radar or passive per country is only readable from the chip (`chanspecs`, `per_chan_info`) | **[R]**, contents **[U]** |
 
 **Not in any source:** whether the firmware runs a CAC by itself after `SET_SSID` on a radar channel, how long, whether it beacons during it, whether it needs spectrum management switched on first, what it does on radar (stop, move with a channel switch announcement, wait for the non-occupancy period), whether `DFS_AP_STOP` is ever sent, and whether a simulated radar works on these builds.
@@ -34,9 +34,9 @@ How the access point of `cywfm` runs on the 5 GHz channels that need radar detec
 | Task | Owner |
 | --- | --- |
 | which channels are allowed in the country, which are radar or passive | the firmware (CLM, `chanspecs`, `per_chan_info`); the operator sets the country |
-| channel availability check (CAC), its length per domain | the firmware **[U]** |
+| channel availability check (CAC), its length per domain | the firmware **[M]** (61 s on 52, GB) |
 | radar detection, the non-occupancy list, channel moves | the firmware **[U]** |
-| beacons and probe responses, and silence during CAC | the firmware **[U]** |
+| beacons and probe responses, and silence during CAC | the firmware (silence seen from a client: **[U]**) |
 | the host's data frames | the driver: none before the firmware reports the channel in service |
 | stopping the BSS on a radar event or an unexpected state | the driver follows the firmware: gate closed, vap to INIT |
 
@@ -46,21 +46,25 @@ net80211 is not told that DFS exists: no `IEEE80211_C_DFS`, no CAC state, no `ie
 
 1. **Admission.** `cywfmWlApChanOk()` admits a 5 GHz channel the firmware lists: 20 MHz from `GET_VALID_CHANNELS` (the table), 40 and 80 MHz from `chanspecs` ([hostap-wide-dfs.md](hostap-wide-dfs.md)). Before the plan of every 5 GHz start, `per_chan_info` is read for each 20 MHz channel of the start (also with `ap_wide` 0). A channel marked inactive after radar (`0x10`) or passive without radar (`0x20` without `0x8`) is refused before any command, with the line `refused (...): the firmware does not permit it for an access point in the country set`. Radar (`0x8`, with or without passive) is admitted. An unanswered `per_chan_info` on 52-144 counts as radar, so the start waits for the firmware's status.
 1a. **Channel list.** While the 5 GHz channels are the module's fixed fallback list (the firmware did not answer `GET_VALID_CHANNELS`), a 5 GHz start is refused with `channel N refused: the firmware's 5 GHz channel list is unknown (fixed fallback list in use)`. The driver has no 5 GHz range rule of its own: a sub-channel is only bounded by the 256 entries of the marks table.
-2. **Radar start.** The data gate (`cywfmIfSetRunning(sc, false, false)`, which also flushes the send queue) is closed before the first command. The start sends the same commands as on any other channel, with no radar, spectrum management or CAC command. That the firmware runs the CAC without them is **[U]** (section 5).
+2. **Radar start.** The data gate (`cywfmIfSetRunning(sc, false, false)`, which also flushes the send queue) is closed before the first command. The start sends the same commands as on any other channel, with no radar, spectrum management or CAC command. The firmware runs the CAC without them **[M]** (section 5).
 3. **Waiting.** After the start, `dfs_status` is read at once and then once a second (a timeout task on `taskqueue_thread`). Each read goes through `cywfmWlDfsStep()`. State 2 (in service) opens the gate, logged with the elapsed time. States 1 and 4 (CAC) keep waiting. An idle state 0 is waited out for 5 s and then taken as "the firmware has no CAC to run". Only the firmware's answer that it does not know `dfs_status` (BCDC status -23, "unsupported") counts as no state: at the first read it opens the gate at once, since there is no state to follow and the firmware alone keeps the channel quiet. A timeout, any other error or an answer under 12 bytes is "not read" and keeps the gate closed; the next read tries again, `ap_cac_max` ends it. A state above 6 stops the BSS. An open the poll cannot make (the vap not yet in `RUN`) leaves the state at `cac` and is tried at the next read. The poll keeps the BSS generation it started with and acts under the com lock only while that BSS runs, by a compare-and-set from the state it read; the BSS stop cancels and drains it. A non-radar start opens a hostap vap's gate only after its start took; before, the gate was open from the entry to `RUN` on. CSA (3), out of channel (5, 6) or an unknown state stops the BSS. `hw.cywfm.ap_cac_max` (660 s, *live*, 0 = none) is a safety stop for a start that never gets into service; it is not the CAC time.
 4. **In service.** States 2, 0, "unsupported" and "not read" keep the BSS. Any other state stops it: the gate closes in the poll task, the chanspec is read back and logged, and the vap goes to `INIT`.
 5. **Events.** `DFS_AP_STOP` (65), `CSA_COMPLETE_IND` (80, added to the access point mask) and every other BSS-down event close the gate synchronously in the event task (`cywfmApDfsDown()`, under the com lock), before the vap goes to `INIT`. `DFS_AP_STOP` or `CSA_COMPLETE_IND` that comes while a start still sends its steps (after its `SET_SSID`) fails that start, as a failed `SET_SSID` does. `DFS_AP_RESUME` (66) is logged only: no automatic restart, since none of the sources shows what the firmware expects after it. After a channel move by the firmware (event 80 or CSA in `dfs_status`) the BSS is stopped, not followed: net80211 can only follow through its own CSA, which never completes here (section 2). `hw.cywfm.ap_channel` keeps the channel of the start, and the log line names the chanspec read back.
 6. **Sysctls.** `hw.cywfm.ap_dfs_state` (`none`, `cac`, `service`, `stopped`; `stopped` stays until the next start), `ap_dfs_stops`, `ap_cac_max` ([sysctl.md](sysctl.md)).
 
-## 5. Assumed firmware behaviour (all unverified, **[U]**)
+## 5. Firmware behaviour
 
-- The firmware runs the CAC by itself after `SET_SSID` on a radar channel, without spectrum management or radar commands from the host.
-- It sends no beacon and no frame during the CAC, and it holds frames the host might send.
-- `dfs_status` exists under that name with the 12-byte layout and states of section 1. If the firmware answers that it does not know it, the driver cannot follow the CAC and opens the gate at the first read; any other failure keeps the gate closed.
-- On radar it stops the BSS and reports it with `DFS_AP_STOP`, `CSA_COMPLETE_IND` or a `dfs_status` that leaves 2, and it keeps a non-occupancy mark in `per_chan_info` (`0x10`).
+Measured on the Pi 4 (firmware 7.45.286, country GB, access point on channel 52 at 20 MHz, `ap_wide` 0, two runs) **[M]**:
+
+- The firmware runs the CAC by itself after `SET_SSID` on a radar channel. The host sent no spectrum management, radar or CAC command; before the start `GET_SPECT_MANAGMENT` read 1 and `GET_RADAR` 0.
+- `dfs_status` exists under that name: state 1 (CAC) from the start, the second word counting milliseconds (16.3 s, 32.7 s, 48.9 s at the reads), the cleared chanspec 0 during the CAC. After 61 s it reads state 2 with the cleared chanspec `0xd034`, and the driver opens the data gate.
+- `per_chan_info` of channel 52 reads `0x2f` (valid, country, 5 GHz, radar, passive) before the start and `0xf` once the CAC is done. After a normal stop the same read gives `0xf` and a new start on 52 runs a new CAC; `0x10` (inactive after radar) did not appear without radar.
+- The chanspec read back after the start is `0xd034`.
+
+Not measured, **[U]**: that the firmware sends no beacon and no frame during the CAC (needs a client on 5 GHz), what it does on radar (stop, `DFS_AP_STOP`, `CSA_COMPLETE_IND`, the non-occupancy mark `0x10`: needs a radar signal), and whether a simulated radar works.
 - `per_chan_info` takes a 20 MHz chanspec as input and answers with the bits of [hostap-wide-dfs.md](hostap-wide-dfs.md), section 2.
 - The CLM marks the channels of each country correctly, which only the operator's choice of country makes true.
 
 ## 6. Board checks
 
-The D rows of [hostap-test-plan.md](hostap-test-plan.md), section 6, are checks of the feature, not preconditions. Watch this first: **no beacon on the client during the first minute after a start on channel 52**, then the `dfs_status` lines and `in service after N s` with N at least 60. The radar reaction (D8) needs `SET_RADAR` 2, a write that `hw.cywfm.fw_get` refuses; it stays a prepared step. Real radar (D9) needs a lab.
+The D rows of [hostap-test-plan.md](hostap-test-plan.md), section 6, are checks of the feature, not preconditions. Watch this first: **no beacon on the client during the first minute after a start on channel 52** (open: no 5 GHz client has watched it yet); the `dfs_status` lines and `in service after 61 s` were read on the Pi 4. The radar reaction (D8) needs `SET_RADAR` 2, a write that `hw.cywfm.fw_get` refuses; it stays a prepared step. Real radar (D9) needs a lab.
