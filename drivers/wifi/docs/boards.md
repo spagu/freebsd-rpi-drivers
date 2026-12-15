@@ -218,6 +218,18 @@ Pi 4 Model B Rev 1.4 (FreeBSD 15.1-RELEASE-p7, GENERIC, `mmcbr`), the boot modul
 - **With the Pi 5 as station (one run per channel, `ap_wide` 0 for channel 52, `ap_wide` 1 for the rest).** Channel 52 at 20 MHz: 9 scans during the 61 s CAC saw no beacon, the first sighting came about 10 s after `dfs_status` state 2, the station joined 23 s later (the first four attempts did not hold: the access point logged a join and a disassociation with reason 8 each time), ping 19 of 20, 20 MB over TCP in 16 s, the association held 108 s until the stop. `36:ht/40`: the beacon has HT capabilities `0x63` with `mcsset[0-7,32]`, HT operation `ctl 36` with flags `0x0d` (secondary channel above, any width), VHT capabilities and VHT operation `chw 0`, centre index 38; joined 49 s after the first sighting (the first attempt timed out after 25 s), ping 19 of 20, TCP 23 s. `36:vht/80`: VHT operation `chw 1`, centre index 42; joined after 11 s, ping 15 of 20, TCP 21 s. `52:vht/80`: 11 scans during the CAC saw no beacon, the first sighting came 2 s after state 2, centre index 58, joined at once, ping 19 of 20, TCP 16 s. The station reported `link_chan` 36 or 52 and mode `11a` each time: its vap has no HT by design, so the width of the station's own link was not measured, and the TCP times are those of a legacy link.
 - **Not run.** Radar. `48:vht/80` with a client. The width reads on the Pi 5 and the Zero 2 W.
 
+### Pi 4: access point firmware reads and stations (`1.0.0`)
+
+Pi 4 Model B (FreeBSD 15.1-RELEASE-p7, GENERIC, `mmcbr`), boot module `1.0.0`, country GB, 2026-12-15. Open BSS on channel 6 started from `tools/hostap-test.sh` and a detached script of the same kind; the Pi 5 and the Zero 2 W (15.1-RELEASE-p8, `1.0.0`) were the stations. Every board was back on its network after each run, 0 panics. Results and their meaning are in [hostap-firmware.md](hostap-firmware.md) and [hostap-test-plan.md](hostap-test-plan.md) (F12, F14, F19, F23, N2).
+
+- **`bsscfg:` prefix.** On the station vap `fw_get=ssid@0` answered like `ssid`; `ssid@1`, `ssid@2`, `ap_isolate@1` and `wsec@1` answered errno 2.
+- **Station join after an access point stop, no reload.** 2 of 2: the module id stayed the same and the board was associated with its home network again.
+- **`sta_info` of the stations.** `ver` 4, `len` 200, flags `0x0002e01b` (`0x20` never set), counters and rates at the documented offsets, association ID `0xc001` at offset 152. `maxassoc` 8.
+- **`ap_isolate`.** 0 by default and with `apbridge` on, 1 with `-apbridge`. Pi 5 and Zero 2 W as stations: pings between them passed with 0 and all failed with 1.
+- **`SET_REGULATORY`.** `GET_REGULATORY` 0 at load, 1 during a BSS started with `ap_regulatory` 1; the beacon carried `COUNTRY<GB 1-13,20>` in both runs.
+- **Joins on channel 6.** Pi 5, 2 of 2 (3 and 13 s), ping 15 of 20 each (the first five lost, both times). Pi 5 and Zero 2 W together, 2 of 2 (18 s and 1 s after the BSS start).
+- **Not run.** Whether `DOWN` drops WEP keys: `fw_get` has no read for the key slots (`wsec_key` and `wsec_key_primary` answer errno 45), so it cannot be seen without a code change. The MIC_ERROR flag for the group key: no frame with a bad MIC can be sent. A `bsscfg:` answer from an existing bsscfg other than 0 (needs a second BSS). Whether bridged frames reach the host.
+
 ## Raspberry Pi Zero 2 W
 
 Zero 2 W Rev 1.0, FreeBSD 15.1-RELEASE-p7 GENERIC arm64, over the serial console.

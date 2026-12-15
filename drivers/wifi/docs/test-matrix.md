@@ -20,6 +20,7 @@ Runs behind the tables, by module version:
 - g2, the Pi 3 Model B (`0.22.21-t98`): the scan counter and the scan record debug line, 20 reload cycles with the network, `tools/rf-survey.sh monitor`, the restore under a TERM signal, a 60 s monitor capture on channel 1, the scan list at cold starts.
 - e21, the Pi 5 (`0.22.21-t98`): 20 reload cycles with the network, the monitor interface, `tools/rf-survey.sh`, the access point with clients (the Pi 4 and the Pi 3 Model B as stations, also on `0.22.21-t98`).
 - b25, the Pi 4 (`1.0.0`): the access point on 40 and 80 MHz and on DFS channel 52, no client.
+- b27, e24 and d31 (`1.0.0`): the Pi 4 as open access point on channel 6 with the Pi 5 and the Zero 2 W as stations: `sta_info`, `ap_isolate` with two stations, `SET_REGULATORY`, station join after the stop without a reload, `bsscfg:` reads.
 - b26 and e23 (`1.0.0`): the Pi 4 as access point on channel 52, `36:ht/40`, `36:vht/80` and `52:vht/80`, the Pi 5 as 5 GHz station (beacon watch during the CAC, join, ping, 20 MB over TCP).
 - b24, the Pi 4 (`0.22.21-t98`): 20 reload cycles with the network, `tools/rf-survey.sh` `scan` and `monitor` at 2.4 and 5 GHz, the monitor interface on channels 11 and 36, the board's Wi-Fi address in the loads of all three.
 - b23, e22 and g3, IPv6 as a station on the Pi 4, the Pi 5 and the Pi 3 Model B, with the boot modules of the cards (`0.22.11-t88`, `0.22.11-t88`, `0.22.18-t95`).
@@ -110,7 +111,7 @@ No column for a patched kernel on the Pi 4. The kernel patch for the shared SDHC
 | Feature | P4 15.1 | Z 15.1 | P5 15.1 | P3 15.1 |
 | --- | --- | --- | --- | --- |
 | **Access point** | | | | |
-| `hostap`, open | ◐ | ◐ | ✓ | ◐ |
+| `hostap`, open | ✓ | ◐ | ✓ | ◐ |
 | `hostap`, WPA2-PSK (`hostapd`) | ◐ | ◐ | ◐ | ◐ |
 | `hostap`, static WEP | · | ◐ | · | · |
 | `hostap`, WPA/WPA2 mixed, CCMP in both elements | ◐ | ✓ | · | · |
@@ -314,6 +315,9 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | g3 | P3 15.1 | `0.22.18-t95` (boot module) | [boards.md](boards.md#pi-3-model-b-ipv6-as-a-station-02218-t95): the three address kinds, `ping6` 20 of 20 to the router, outside the LAN and to the Pi 4 |
 | b25 | P4 15.1 | `1.0.0` (boot module) | [boards.md](boards.md#pi-4-dfs-and-wide-access-point-channels-100): `ap_wide` 1 starts on 36:ht/40, 36:vht/80, 48:vht/80 and 1:ht/40, firmware reads of the width and channel variables, channel 52 CAC (two runs), no client |
 | b26 | P4 15.1 | `1.0.0` (boot module) | [boards.md](boards.md#pi-4-dfs-and-wide-access-point-channels-100): access point on channel 52, `36:ht/40`, `36:vht/80`, `52:vht/80` with the Pi 5 (e23) as station: CAC without a beacon in 9 and 11 scans, 4 joins, ping 15 to 19 of 20, TCP 20 MB in 16 to 23 s, beacon elements; the Pi 5 and the Pi 4 back on their network after each run, 0 panics |
+| b27 | P4 15.1 | `1.0.0` (boot module) | [boards.md](boards.md#pi-4-access-point-firmware-reads-and-stations-100): open BSS on channel 6, `sta_info` 4 reads, `ap_isolate` 0 and 1 with two stations, `SET_REGULATORY` 1, 2 of 2 station joins after the stop without a reload, `bsscfg:` reads; 0 panics |
+| e24 | P5 15.1 | `1.0.0` (boot module) | the Pi 5 as station in b27: 4 joins on channel 6, ping 15 of 20 and peer pings |
+| d31 | Z 15.1 | `1.0.0` (boot module, 15.1-RELEASE-p8) | the Zero 2 W as station in b27: one join, peer pings; back on its network |
 | e23 | P5 15.1 | `1.0.0` (boot module) | [boards.md](boards.md#pi-5-station-of-the-pi-4-on-dfs-and-wide-channels-100): the station side of b26 |
 | d30 | Z 15.1 | `0.22.14-t91` (`mmcbr`) | [boards.md](boards.md#zero-2-w-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 and B2, 20 cycles each |
 | e20 | P5 15.1 | `0.22.14-t91` (`mmcbr`, two builds) | [boards.md](boards.md#pi-5-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 (20 cycles on each build) and B2 (20 cycles on each build) |
