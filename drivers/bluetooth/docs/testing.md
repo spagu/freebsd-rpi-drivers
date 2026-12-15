@@ -709,7 +709,7 @@ Checks: `probe` (`reset=ok`, cycles of N), `patch` (`result=ok`), `consistent` (
 
 ### stack-test.sh: the radio behind ng_h4
 
-`stack-test.sh [-n cycles] [-r reads] [-N node] [-I] [-A]`; 10 cycles and 10 reads by default. `service rpibt onestart`, `hccontrol read_bd_addr` `reads` times, `get_stat` counters, then `cycles` times `onestop` and `onestart` with one read each; `-I` adds `hccontrol inquiry` (a second device in range). Changes: stack state; restored at exit.
+`stack-test.sh [-n cycles] [-r reads] [-N node] [-I] [-A]`; 10 cycles and 10 reads by default. `service rpibt onestart`, `hccontrol read_bd_addr` `reads` times, `get_stat` counters, then `cycles` times `onestop` and `onestart` with one read each; `-I` adds `hccontrol inquiry` (a second device in range). Do not run it under `timeout(1)`: the script refuses (exit 2), because `service rpibt onestart` leaves `rpibtattach` in the script's process group and `timeout` kills that group at the end, which takes the daemon and the `ng_h4` node with it. Changes: stack state; restored at exit.
 
 Checks: `start`, `readBdAddr`, `addressStable`, `counters`, `stopClean` (node gone after every `onestop`), `cycle`, `countersAfter`, `inquiry` (with `-I`). Keys: `address`, `beforeRx`, `beforeTx`, `beforeDropsIn`, `beforeDropsOut`, `beforeErrors` and the same with `after` (`Rx` and `Tx` are `pcktsRecv` and `pcktsSent`; `Errors` sums `badIndicator`, `oversize`, `skipped`, `idleResets`, `errorsOut`), `inquiryResponses`. The counters belong to the node, so `after` counts from the last start.
 
