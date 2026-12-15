@@ -5,10 +5,16 @@
 #   cycle-test.sh [options] refuse
 #   cycle-test.sh [options] cycles
 #   cycle-test.sh [options] playing
+#   cycle-test.sh [options] builtin
 #
 # refuse   vchiq must stay: "kldunload vchiq" (3 times), "kldunload -f
 #          vchiq" (once) and "devctl detach vchiq0" (once) must each fail,
 #          and vchiq must still be loaded afterwards.
+# builtin  for a driver compiled into the kernel (armv7): vchiq and the
+#          sound module (-m) must be built in, "kldunload" and "kldunload
+#          -f" of each must fail, and both must still be built in
+#          afterwards.  No "devctl detach": the device of a built-in driver
+#          would be gone until the next boot.
 # cycles   N times: unload the sound module (-m), load it again, wait for
 #          the pcm unit, check that /dev/sndstat lists one pcm device, and
 #          play a tone with play-test.sh.
@@ -45,10 +51,12 @@
 #
 # melody is built with "make melody" when it is missing (melody-lib.sh).  A
 # driver built into the kernel (armv7: vchiq and bcm2835_audio) cannot be
-# unloaded, so the run stops before it changes anything.
+# unloaded, so "refuse", "cycles", "playing" and "leak" stop before they
+# change anything; "builtin" is the mode for that case.
 #
 # Exit status: 0 every step passed, 1 a step failed, 64 bad arguments, 69
-# melody is missing and could not be built, or the driver is built in.
+# melody is missing and could not be built, or the driver is built in (not
+# in the "builtin" mode, where the driver must be built in).
 #
 # The steps and cycles are in cycle-test-lib.sh (same directory); memory
 # snapshots come from memsnap.sh.
@@ -67,7 +75,7 @@ sndstat=${SNDSTAT:-/dev/sndstat}
 sleep=${SLEEP:-sleep}
 
 usage() {
-	echo "usage: cycle-test.sh [-n count] [-m module] [-a path] [-u unit] [-o output] [-s seconds] [-w warmup] [-t pages] [-p regex] refuse|cycles|playing|leak" >&2
+	echo "usage: cycle-test.sh [-n count] [-m module] [-a path] [-u unit] [-o output] [-s seconds] [-w warmup] [-t pages] [-p regex] refuse|cycles|playing|leak|builtin" >&2
 	exit 64
 }
 
@@ -136,10 +144,11 @@ esac
 # would remove its device until the next boot: stop before touching anything.
 case $mode in
 refuse) probe=vchiq ;;
+builtin) probe= ;;
 *) probe=$module ;;
 esac
-if builtIn "$probe"; then
-	echo "cycle-test: $probe is built into the kernel, there is nothing to unload or load" >&2
+if [ -n "$probe" ] && builtIn "$probe"; then
+	echo "cycle-test: $probe is built into the kernel, there is nothing to unload or load (mode builtin checks that)" >&2
 	exit 69
 fi
 
@@ -151,6 +160,14 @@ refuse)
 	step "kldunload -f vchiq" fails $kldunload -f vchiq
 	step "devctl detach vchiq0" fails $devctl detach vchiq0
 	step "vchiq still loaded" loaded vchiq
+	;;
+builtin)
+	for drv in vchiq "$module"; do
+		step "$drv is built in" builtIn "$drv"
+		step "kldunload $drv" fails $kldunload "$drv"
+		step "kldunload -f $drv" fails $kldunload -f "$drv"
+		step "$drv still built in" builtIn "$drv"
+	done
 	;;
 cycles | playing)
 	if ! loaded "$module"; then

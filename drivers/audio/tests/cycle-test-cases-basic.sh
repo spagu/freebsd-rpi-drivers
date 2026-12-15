@@ -161,3 +161,26 @@ case_builtin_driver_stops() {
 	done
 	[ ! -f "$STUB_DIR/unloads" ] && [ ! -f "$STUB_DIR/loads" ] && [ ! -f "$STUB_DIR/devctl" ]
 }
+
+# The builtin mode on armv7: every step passes, and nothing is detached,
+# unloaded successfully or loaded.
+case_builtin_mode_passes() {
+	setup
+	rm "$STUB_DIR/loaded.vchiq" "$STUB_DIR/loaded.bcm2835_audio"
+	printf '\t\t310 simplebus/vchiq\n\t\t309 vchiq/bcm2835_audio\n' > "$STUB_DIR/kernelmods"
+	touch "$STUB_DIR/refuse.bcm2835_audio"
+	run builtin
+	[ $rc -eq 0 ] &&
+		grep -q "^builtin: 8 of 8 passed$" "$work/out" &&
+		[ "$(lines "$STUB_DIR/unloads")" = 4 ] &&
+		[ ! -f "$STUB_DIR/devctl" ] && [ ! -f "$STUB_DIR/loads" ]
+}
+
+# The builtin mode on a board where the driver is a loaded file: it fails.
+case_builtin_mode_fails_when_loaded() {
+	setup
+	run builtin
+	[ $rc -eq 1 ] &&
+		grep -q "^FAIL vchiq is built in$" "$work/out" &&
+		[ ! -f "$STUB_DIR/devctl" ]
+}

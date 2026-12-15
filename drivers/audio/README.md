@@ -77,7 +77,8 @@ Do not expect `kldunload vchiq` to work: it refuses with "Device busy" after 000
 Load and unload tests (as root, with both modules loaded):
 
 ```sh
-sh tools/cycle-test.sh refuse                     # vchiq must refuse kldunload, -f and devctl detach; stops on armv7, where vchiq and bcm2835_audio are built into the kernel
+sh tools/cycle-test.sh refuse                     # vchiq must refuse kldunload, -f and devctl detach; stops with status 69 on armv7, where vchiq and bcm2835_audio are built into the kernel
+sh tools/cycle-test.sh builtin                    # armv7: vchiq and the sound module (-m) are built in, kldunload fails for both; no devctl detach
 sh tools/cycle-test.sh -n 20 -o jack cycles       # unload, load, tone; 20 times
 sh tools/cycle-test.sh -n 5 -o jack playing       # unload while a tone plays, then reload
 sh tools/cycle-test.sh -n 100 leak                # 5 warm-up reloads (-w), then 100; malloc types, zones and wired pages must come back

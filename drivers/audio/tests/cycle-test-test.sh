@@ -24,6 +24,7 @@ passed=0
 . "$here/cycle-test-cases-leak.sh"
 
 for c in case_refuse_passes case_refuse_fails_when_vchiq_goes case_builtin_driver_stops \
+    case_builtin_mode_passes case_builtin_mode_fails_when_loaded \
     case_cycles_pass case_cycles_initial_load case_cycles_output_unit_seconds \
     case_cycles_second_pcm_fails case_cycles_play_fails \
     case_cycles_no_pcm_waits_10s case_cycles_load_fails \
