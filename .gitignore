@@ -8,6 +8,12 @@
 # Agent worktrees and local settings
 .claude/
 
+# firmware/ keeps the files under their upstream names (firmware/README.md);
+# the board-named copies and partial downloads of common/fetch-firmware.sh
+# are not kept.
+/firmware/brcmfmac*-sdio.*
+/firmware/**/.*.part
+
 # Build and host test output (each driver adds its own)
 *.o
 *.ko

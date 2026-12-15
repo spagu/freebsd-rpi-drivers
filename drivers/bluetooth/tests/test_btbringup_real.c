@@ -25,7 +25,10 @@
  * SUCH DAMAGE.
  */
 
-/* Host tests of the bring-up with the real patch files of firmware/broadcom. */
+/*
+ * Host tests of the bring-up with the real patch files of the repository's
+ * top-level firmware/broadcom.
+ */
 
 #include "btbringup.h"
 #include "hcd.h"
@@ -34,6 +37,9 @@
 #ifndef REPO_ROOT
 #define REPO_ROOT ".."
 #endif
+
+/* The patch files: firmware/broadcom at the top of the repository. */
+#define PATCH_DIR REPO_ROOT "/../../firmware/broadcom"
 
 /* Bring up a fake radio of this subversion with the file found by it. */
 static void
@@ -47,10 +53,10 @@ runReal(uint16_t subversion, const char *name, size_t records)
 	uint8_t *data = NULL;
 	size_t size = 0, off = 0, i = 0;
 
-	snprintf(path, sizeof(path), "%s/firmware/broadcom/%s", REPO_ROOT, name);
+	snprintf(path, sizeof(path), "%s/%s", PATCH_DIR, name);
 	CHECK_EQ(btPatchRead(path, &data, &size), BT_OK);
 	memset(&o, 0, sizeof(o));
-	o.patchDir = REPO_ROOT "/firmware/broadcom";
+	o.patchDir = PATCH_DIR;
 	rigUp(&g, 1);
 	g.r.subversion = subversion;
 	CHECK_EQ(btBringup(&g.u, &o, &res), BT_OK);

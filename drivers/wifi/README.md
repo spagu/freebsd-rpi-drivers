@@ -109,7 +109,7 @@ Each item has run on a tested board.
 - **Regulatory country:** the firmware's own by default, or `country XX` when the interface is created.
 - **Reloads without a restart:** `kldunload` and `kldload` on a running board.
 - **SD card preparation** from FreeBSD, Linux or Windows ([guide](docs/install-card.md)).
-- **Firmware files** and their licences in the repository ([firmware/README.md](firmware/README.md)).
+- **Firmware files** and their licences in the repository ([firmware/README.md](../../firmware/README.md)).
 - **Pi 4 SD card interrupt workaround,** on by default (`hw.cywfm.irq_fix`).
 - **Diagnostics:** counters, tunables and firmware probes under `sysctl hw.cywfm` ([docs/sysctl.md](docs/sysctl.md)).
 - **Signal survey** of the Wi-Fi channels with `tools/rf-survey.sh`, per channel from scans or from a monitor interface; run on the Pi 3 Model B, the Pi 4 and the Pi 5 ([docs/development.md](docs/development.md)).
@@ -177,10 +177,10 @@ Known limits, untested features and what is not implemented: [docs/limits.md](do
 - Limits: [docs/limits.md](docs/limits.md).
 - What cannot be offered and why: [docs/p2p.md](docs/p2p.md), [docs/monitor-mode.md](docs/monitor-mode.md), [docs/bt-coex.md](docs/bt-coex.md).
 - Reports drafted for FreeBSD: the `docs/freebsd-*.md` files.
-- Development: [docs/development.md](docs/development.md), [firmware/README.md](firmware/README.md), [CHANGELOG.md](CHANGELOG.md).
+- Development: [docs/development.md](docs/development.md), [firmware/README.md](../../firmware/README.md), [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 
 BSD-2-Clause, see [LICENSE](LICENSE).
 
-The chip's firmware in [firmware/](firmware/README.md) is the vendors' binary under their own licences, kept in that directory.
+The chip's firmware in the repository's [firmware/](../../firmware/README.md) folder is the vendors' binary under their own licences.

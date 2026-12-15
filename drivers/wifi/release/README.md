@@ -26,7 +26,7 @@ On the board, with the kernel sources in `/usr/src/sys`:
 make release    # builds driver/cywfm.ko, copies it here, writes SHA256
 ```
 
-Then update the table above. The chip's firmware files are not in this directory: they are in [firmware/](../firmware/README.md) with their own licences and pinned checksums (`tools/firmware.list`).
+Then update the table above. The chip's firmware files are not in this directory: they are in the repository's [firmware/](../../../firmware/README.md) with their own licences and pinned checksums (`tools/firmware.list`).
 
 ## The release archive
 

@@ -5,7 +5,7 @@ Test of tools\prepare-card.ps1 against folders that stand for the card.
 The Windows counterpart of tests/test_card.sh.
 
 .DESCRIPTION
-Never touches a drive: the repository's tools\, firmware\ and release\
+Never touches a drive: the repository's tools\, release\ and firmware\
 are copied to a new folder under $env:TEMP, the cards are folders
 there, and everything is deleted at the end.  The network name and the
 passphrase are made up.  One firmware file is downloaded from its
@@ -18,6 +18,7 @@ param([switch]$SkipDownload)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
+$repoTop = Split-Path -Parent (Split-Path -Parent $repo)
 $work = Join-Path $env:TEMP ('cywfm-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $psExe = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' })
 $psk = 'pass "phrase" $1'
@@ -38,13 +39,22 @@ function Invoke-Prepare([string]$root, [string[]]$arguments, [string]$passphrase
     $LASTEXITCODE
 }
 
+# A repository copy: drivers\wifi with tools\ and release\, and the
+# top-level firmware\.  Returns the drivers\wifi folder of the copy.
 function New-Repo([string]$name) {
-    $dest = Join-Path $work $name
+    $top = Join-Path $work $name
+    $dest = Join-Path $top 'drivers\wifi'
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    foreach ($d in 'tools', 'firmware', 'release') {
+    foreach ($d in 'tools', 'release') {
         Copy-Item -Recurse -LiteralPath (Join-Path $repo $d) -Destination $dest
     }
+    Copy-Item -Recurse -LiteralPath (Join-Path $repoTop 'firmware') -Destination $top
     $dest
+}
+
+# The top-level firmware\ folder of a repository copy made by New-Repo.
+function Get-FirmwareDir([string]$driver) {
+    Join-Path (Split-Path -Parent (Split-Path -Parent $driver)) 'firmware'
 }
 
 function New-Card([string]$name) {
@@ -105,7 +115,7 @@ try {
     Check 'pi4: wifi.conf has ssid, passphrase as typed, country' ($wifi -ceq "ssid=Test Net`npsk=$psk`ncountry=GB`n")
     Check 'pi4: config.txt keeps dtoverlay=mmc' ([IO.File]::ReadAllText((Join-Path $card 'config.txt')) -match '(?m)^dtoverlay=mmc$')
     Check 'pi4: no config.txt copy' (-not (Test-Path -LiteralPath (Join-Path $card 'config.txt.cywfm-bak')))
-    Check 'pi4: no half-written .part file' (@(Get-ChildItem -Force -LiteralPath (Join-Path $r 'firmware') -Filter '*.part').Count -eq 0)
+    Check 'pi4: no half-written .part file' (@(Get-ChildItem -Force -LiteralPath (Get-FirmwareDir $r) -Filter '*.part').Count -eq 0)
 
     # Zero 2 W: dtoverlay=mmc removed, copy kept, second run safe.
     $card = New-Card 'zero'
@@ -130,7 +140,7 @@ try {
 
     # With the same bad commit a missing file cannot be fetched: must fail, stage nothing.
     $missing = 'cypress\cyfmac43455-sdio-standard.bin'
-    Remove-Item -LiteralPath (Join-Path $r "firmware\$missing")
+    Remove-Item -LiteralPath (Join-Path (Get-FirmwareDir $r) $missing)
     $card = New-Card 'offlineMissing'
     Check 'bad source commit, file missing: refused' ((Invoke-Prepare $r @('-Board', 'pi4', '-Drive', $card, '-Ssid', 'Test Net')) -ne 0)
     Check 'bad source commit, file missing: nothing staged' (-not (Test-Path -LiteralPath (Join-Path $card 'cywfm')))
@@ -138,7 +148,7 @@ try {
         Write-Host 'skip download part: -SkipDownload'
     } else {
         $r = New-Repo 'repoDownload'
-        Remove-Item -LiteralPath (Join-Path $r "firmware\$missing")
+        Remove-Item -LiteralPath (Join-Path (Get-FirmwareDir $r) $missing)
         $card = New-Card 'download'
         Check 'one file missing: downloaded, runs' ((Invoke-Prepare $r @('-Board', 'pi4', '-Drive', $card, '-Ssid', 'Test Net')) -eq 0)
         Test-Staged 'download' $card '43455'

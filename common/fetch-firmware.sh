@@ -3,7 +3,8 @@
 #
 # Get the firmware files of a driver and verify their SHA-256 sums against
 # the driver's tools/firmware.list.  One copy for wifi and bluetooth; each
-# driver keeps its own firmware.list and its own firmware/ directory.
+# driver keeps its own firmware.list, and the files of both are in the
+# repository's top-level firmware/ directory.
 #
 #   common/fetch-firmware.sh wifi [-i] [-d dir] [-b board] [-c chip]
 #   common/fetch-firmware.sh bluetooth [-i] [-d dir]
@@ -11,11 +12,10 @@
 # Both drivers still have tools/fetch-firmware.sh, which runs this script
 # with the driver name, so existing command lines keep working.
 #
-# A file is taken from the driver's firmware/ when it is there and its sum
-# matches; otherwise it is downloaded from the original repository at the
-# commit named in the list and used only if the sum then matches.  A bad
-# sum is an error and the file is not used.  Licences: firmware/README.md
-# of the driver.
+# A file is taken from firmware/ when it is there and its sum matches;
+# otherwise it is downloaded from the original repository at the commit
+# named in the list and used only if the sum then matches.  A bad sum is
+# an error and the file is not used.  Licences: firmware/README.md.
 #
 # wifi: the files of one chip, copied to dir (default firmware/) under the
 #   names the module asks for.  -i also installs them into /boot/firmware.
@@ -29,6 +29,7 @@
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+FIRMWARE=$ROOT/firmware
 
 # Print the usage text for the driver and exit with status 2.
 usage() {
@@ -106,7 +107,7 @@ listCommit() {
 # wifi [options]: the files of one chip, named for the module.
 wifi() {
 	LIST=$DRV/tools/firmware.list
-	CHIP=43455 BOARD= DEST=$DRV/firmware INSTALL=0 FWDIR=/boot/firmware
+	CHIP=43455 BOARD= DEST=$FIRMWARE INSTALL=0 FWDIR=/boot/firmware
 	while getopts "b:c:d:i" opt; do
 		case $opt in
 		b) BOARD=$OPTARG ;;
@@ -134,7 +135,7 @@ wifi() {
 	echo "$FILES" | while read -r src suffix sum; do
 		[ -n "$src" ] || continue
 		name=brcmfmac$CHIP-sdio.$BOARD.$suffix
-		obtain "$DRV/firmware/$src" "$DEST/$name" "$base/$src" "$sum" "$src" || exit 1
+		obtain "$FIRMWARE/$src" "$DEST/$name" "$base/$src" "$sum" "$src" || exit 1
 		echo "ok $DEST/$name"
 		if [ "$INSTALL" = 1 ]; then
 			install -m 0444 "$DEST/$name" "$FWDIR/$name"
@@ -163,7 +164,7 @@ bluetooth() {
 	[ -n "$ENTRIES" ] || { echo "fetch-firmware: no files in $LIST" >&2; exit 1; }
 	failed=0
 	while read -r path sum; do
-		file=$DRV/firmware/$path
+		file=$FIRMWARE/$path
 		if obtain "$file" "$file" "$base/$path" "$sum" "$path"; then
 			echo "ok $path ($FROM)"
 		else
@@ -176,13 +177,13 @@ EOT
 	[ "$INSTALL" -eq 1 ] || return 0
 	mkdir -p "$DEST"
 	while read -r path sum; do
-		cp "$DRV/firmware/$path" "$DEST/$(basename "$path")"
+		cp "$FIRMWARE/$path" "$DEST/$(basename "$path")"
 		chmod 0444 "$DEST/$(basename "$path")"
 		echo "installed $DEST/$(basename "$path")"
 	done <<EOT
 $ENTRIES
 EOT
-	cp "$DRV/firmware/$LICENCE" "$DEST/$LICENCE"
+	cp "$FIRMWARE/$LICENCE" "$DEST/$LICENCE"
 	chmod 0444 "$DEST/$LICENCE"
 	echo "installed $DEST/$LICENCE"
 }

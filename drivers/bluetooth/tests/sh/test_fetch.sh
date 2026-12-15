@@ -4,7 +4,7 @@
 # Copyright (c) 2026 The freebsd-rpi-bt authors
 #
 # tools/fetch-firmware.sh (and common/fetch-firmware.sh) against a temporary copy of the tree, with stub
-# fetch/curl/sha256 commands: no network, firmware/ of the repository is
+# fetch/curl/sha256 commands: no network, the repository's firmware/ is
 # never touched.
 #   sh tests/sh/test_fetch.sh
 
@@ -20,7 +20,8 @@ CORE="sh dirname basename awk sed mkdir rm mv cp chmod cut tr cat ls"
 GOOD=broadcom/BCM4345C0.hcd
 
 mkdir -p "$SERVE"
-cp -R "$REPO/firmware/broadcom" "$SERVE/broadcom"
+FW=$(cd "$REPO/../../firmware" && pwd)
+cp -R "$FW/broadcom" "$SERVE/broadcom"
 
 # newTree: fresh copy of tools/ and firmware/, fresh stubs, empty log.
 newTree() {
@@ -28,7 +29,7 @@ newTree() {
 	mkdir -p "$DT/tools" "$TREE/common"
 	cp "$REPO/../../common/fetch-firmware.sh" "$TREE/common/"
 	cp "$REPO/tools/fetch-firmware.sh" "$REPO/tools/firmware.list" "$DT/tools/"
-	cp -R "$REPO/firmware" "$DT/firmware"
+	cp -R "$FW" "$TREE/firmware"
 	toolbox "$BIN" $CORE sha256sum
 	: > "$LOG"
 	cat > "$BIN/fetch" <<STUB
@@ -51,7 +52,7 @@ run() {
 }
 
 sumOf() { sha256sum "$1" | cut -d' ' -f1; }
-GOODSUM=$(sumOf "$REPO/firmware/$GOOD")
+GOODSUM=$(sumOf "$FW/$GOOD")
 
 newTree
 run
@@ -60,39 +61,39 @@ expectEq "no download for verified local files" "" "$(cat "$LOG")"
 expectEq "three files reported from firmware/" 3 "$(grep -c '(firmware/)' "$OUT")"
 
 newTree
-rm "$DT/firmware/$GOOD"
+rm "$TREE/firmware/$GOOD"
 run
 expectStatus "missing file is downloaded" 0 "$rc"
 expectIn "url names the pinned commit and path" "$LOG" \
     "RPi-Distro/bluez-firmware/924fde7d1f0613d796e4512ac44ac33e4b91c4e3/debian/firmware/$GOOD"
 expectEq "only the missing file is fetched" 1 "$(wc -l < "$LOG" | tr -d ' ')"
-expectEq "downloaded file verifies" "$GOODSUM" "$(sumOf "$DT/firmware/$GOOD")"
-expectEq "no .part left" "" "$(ls "$DT/firmware/broadcom" | grep '\.part$')"
+expectEq "downloaded file verifies" "$GOODSUM" "$(sumOf "$TREE/firmware/$GOOD")"
+expectEq "no .part left" "" "$(ls "$TREE/firmware/broadcom" | grep '\.part$')"
 
 newTree
-echo corrupt >> "$DT/firmware/$GOOD"
+echo corrupt >> "$TREE/firmware/$GOOD"
 run
 expectStatus "corrupt copy replaced by verified download" 0 "$rc"
-expectEq "replacement verifies" "$GOODSUM" "$(sumOf "$DT/firmware/$GOOD")"
+expectEq "replacement verifies" "$GOODSUM" "$(sumOf "$TREE/firmware/$GOOD")"
 expectEq "one download" 1 "$(wc -l < "$LOG" | tr -d ' ')"
 
 newTree
-echo corrupt >> "$DT/firmware/$GOOD"
+echo corrupt >> "$TREE/firmware/$GOOD"
 : > "$WORK/fetchfail"
 run
 expectStatus "corrupt copy and failing download" 1 "$rc"
 expectIn "download failure named" "$ERR" "download failed: $GOOD"
-expectEq "no .part left after failure" "" "$(ls "$DT/firmware/broadcom" | grep '\.part$')"
+expectEq "no .part left after failure" "" "$(ls "$TREE/firmware/broadcom" | grep '\.part$')"
 
 newTree
-rm "$DT/firmware/$GOOD"
+rm "$TREE/firmware/$GOOD"
 : > "$WORK/serve.bad"
 run
 expectStatus "bad checksum from the network" 1 "$rc"
 expectIn "mismatch reported" "$ERR" "checksum mismatch, file not used: $GOOD"
-[ ! -e "$DT/firmware/$GOOD" ] && check ok "bad download not installed" ||
+[ ! -e "$TREE/firmware/$GOOD" ] && check ok "bad download not installed" ||
     check fail "bad download not installed"
-expectEq "no .part left after mismatch" "" "$(ls "$DT/firmware/broadcom" | grep '\.part$')"
+expectEq "no .part left after mismatch" "" "$(ls "$TREE/firmware/broadcom" | grep '\.part$')"
 
 newTree
 D=$WORK/dest
@@ -104,7 +105,7 @@ expectEq "installed file identical" "$GOODSUM" "$(sumOf "$D/BCM4345C0.hcd")"
 expectEq "installed read-only" "-r--r--r--" "$(ls -l "$D/BCM4345C0.hcd" | cut -c1-10)"
 
 newTree
-rm "$DT/firmware/$GOOD"
+rm "$TREE/firmware/$GOOD"
 : > "$WORK/serve.bad"
 run -i -d "$D.none"
 expectStatus "install with bad download" 1 "$rc"
@@ -139,7 +140,7 @@ expectStatus "stray argument" 2 "$rc"
 # curl is used when there is no fetch.
 newTree
 rm "$BIN/fetch"
-rm "$DT/firmware/$GOOD"
+rm "$TREE/firmware/$GOOD"
 cat > "$BIN/curl" <<STUB
 #!/bin/sh
 # stub curl -fsSL -o OUT URL
@@ -153,7 +154,7 @@ expectIn "curl got the url" "$LOG" "debian/firmware/$GOOD"
 
 newTree
 rm "$BIN/fetch"
-rm "$DT/firmware/$GOOD"
+rm "$TREE/firmware/$GOOD"
 run
 expectStatus "neither fetch nor curl" 1 "$rc"
 expectIn "reported" "$ERR" "neither fetch nor curl found"
@@ -178,7 +179,7 @@ expectStatus "no checksum tool" 1 "$rc"
 expectIn "reported" "$ERR" "neither sha256 nor sha256sum found"
 
 # The repository's firmware/ is untouched by all of this.
-expectEq "repository firmware verified still" "$GOODSUM" "$(sumOf "$REPO/firmware/$GOOD")"
-[ -z "$(ls "$REPO/firmware/broadcom" | grep '\.part$')" ] && check ok "no .part in repository" ||
+expectEq "repository firmware verified still" "$GOODSUM" "$(sumOf "$FW/$GOOD")"
+[ -z "$(ls "$FW/broadcom" | grep '\.part$')" ] && check ok "no .part in repository" ||
     check fail "no .part in repository"
 finish

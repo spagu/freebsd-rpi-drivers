@@ -219,7 +219,7 @@ testRealFiles(void)
 		base = strrchr(rel, '/') + 1;
 		/* The table of hcd.c is in step with the list. */
 		CHECK_STR(hcdFileForSubversion((uint16_t)sv), base);
-		snprintf(path, sizeof(path), "%s/firmware/%s", REPO_ROOT, rel);
+		snprintf(path, sizeof(path), "%s/../../firmware/%s", REPO_ROOT, rel);
 		fp = fopen(path, "rb");
 		CHECK(fp != NULL);
 		if (fp == NULL)

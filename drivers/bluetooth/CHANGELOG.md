@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 - 1.0.0 `ng_h4`, `rpibtaux` and `rpi5bt` loaded on the Zero 2 W, Pi 3 B, Pi 4 and Pi 5 with the radio: `service rpibt` start, `stack-test.sh` 7 of 7 on the Pi 3 B, Pi 4 and Pi 5. On the Zero 2 W (`rpibt-miniuart` overlay, `core_freq=250`, `rpibtaux` mode 2) the stack starts at boot and `stack-test.sh -I` passes 8 of 8 (`read_bd_addr` 10 of 10, stop and start 10 of 10, inquiry 2 devices); Wi-Fi stays associated.
 
 ### Changed
+- **The patch files moved to the repository's top-level `firmware/broadcom/`**, with one `LICENCE.cypress` and one README shared with Wi-Fi. `make firmware`, `make install` and `tools/fetch-firmware.sh` take them from there; installed, they stay in `/usr/local/share/rpibt/firmware`.
 - **`patches/ng_btsocket_rfcomm_credits.patch`** replaces `ng_btsocket_rfcomm_credits.diff`: the same change as a `git format-patch` commit against FreeBSD `main`, as FreeBSD Bugzilla asks for. It still applies to 15.1 with `patch -p1`.
 
 ## [1.0.0] - 2026-12-14

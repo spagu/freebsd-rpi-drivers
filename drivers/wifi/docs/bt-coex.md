@@ -25,7 +25,7 @@ Names in the firmware images (`strings`, RAM part only; the ROM may hold more, s
 
 `btc_params%d` is the form in which the firmware reads NVRAM entries such as `btc_params8`. The word list of `cap` has no coexistence word on either board (it has `btamp`, which is Bluetooth AMP, a different feature) ([net80211-design.md](net80211-design.md), section 9) **[R]**.
 
-NVRAM defaults ([firmware/](../firmware/)) **[R]**:
+NVRAM defaults ([firmware/](../../../firmware/README.md)) **[R]**:
 
 | Entry | Pi 4 (`brcmfmac43455-sdio.txt`; the Pi 5 uses the same file, it has no own list in `driver/cywfm_board.c`) | CYW43456 (`brcmfmac43456-sdio.txt`) | Zero 2 W (`brcmfmac43436s-sdio.txt`) |
 | --- | --- | --- | --- |

@@ -17,7 +17,7 @@
 
 #include "cywfm_fw.h"
 
-#define	REAL_NVRAM	"../firmware/brcmfmac43455-sdio.raspberrypi,4-model-b.txt"
+#define	REAL_NVRAM	"../../../firmware/brcmfmac43455-sdio.raspberrypi,4-model-b.txt"
 
 static int failures;
 

@@ -69,7 +69,7 @@ for chip in $CHIPS; do
 done
 "$TOOLS/stage-card.sh" -k "$KO" -f "$fw" -c "$CHIPS" "$top/cywfm"
 cp "$REPO/man/cywfm.4" "$REPO/LICENSE" "$top/"
-cp "$REPO"/firmware/LICENCE.* "$top/licences/"
+cp "$REPO"/../../firmware/LICENCE.* "$top/licences/"
 
 # Modes and times do not depend on the checkout or the umask.
 find "$top" -type d -exec chmod 0755 {} +

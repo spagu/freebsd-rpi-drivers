@@ -53,11 +53,6 @@ tests/wlapcfg_golden
 *.gcno
 *.gcov
 
-# firmware/ keeps the files under their upstream names (firmware/README.md);
-# the board-named copies tools/fetch-firmware.sh makes there are not kept.
-firmware/brcmfmac*-sdio.*
-firmware/.*.part
-
 # Editor and OS files
 .DS_Store
 *.swp

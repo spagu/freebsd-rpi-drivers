@@ -45,9 +45,6 @@ tools/*.o
 *.gcno
 *.gcov
 
-# Partial downloads of tools/fetch-firmware.sh
-firmware/.*.part
-
 # Editor and OS files
 .DS_Store
 *.swp

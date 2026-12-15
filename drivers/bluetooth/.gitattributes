@@ -1,4 +1,3 @@
-*.hcd binary
 tools/firmware.list text eol=lf
 rc.d/rpibt text eol=lf
 *.sh text eol=lf

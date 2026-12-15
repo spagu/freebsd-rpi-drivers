@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - **`tools/dfs-wide-check.sh`**: the DFS and wide channel checks on a board that has only its Wi-Fi link: a start on channel 52 or on 40 and 80 MHz channels from a detached script, a dead-man that restores the station, firmware reads and the log.
 
 ### Changed
+- **The firmware files moved to the repository's top-level `firmware/`** (`brcm/`, `cypress/`, licences, README shared with Bluetooth). `make firmware`, `tools/fetch-firmware.sh`, `tools/prepare-card.sh` and `tools/prepare-card.ps1` take them from there and put the board-named copies there. The release archive and `/boot/firmware` on the board are unchanged.
 - **README and cywfm(4) tell IPv6 users to set `net.route.algo.inet6.algo=radix6`** in `/etc/sysctl.conf`; it avoids the kernel panic above.
 - **`patches/bcm2835_sdhci-shared-irq.patch`** replaces `bcm2835_sdhci-shared-irq.diff`: the same change as a `git format-patch` commit against FreeBSD `main`, as FreeBSD Bugzilla asks for. It still applies to 15.1 with `patch -p1`.
 - **The documents no longer use Linux as a source.** About 200 facts in 14 files of `docs/` were marked as read in the Linux driver. Each one now cites another source (OpenBSD, the vendor's host driver header, the FreeBSD tree, or this driver's code together with a run on a board), is marked unverified with the check that settles it, or is gone when nothing in the module depends on it. Linux function and file names went with them, and two comments in `driver/cywfm_glomrx.c`. No code change.

@@ -104,7 +104,7 @@ if [ "$pskLen" -lt 8 ] || [ "$pskLen" -gt 64 ]; then
 fi
 
 if [ -z "$FWDIR" ]; then
-	FWDIR=$REPO/firmware
+	FWDIR=$REPO/../../firmware
 	sh "$REPO/../../common/fetch-firmware.sh" wifi -c "$chip" -d "$FWDIR"
 fi
 

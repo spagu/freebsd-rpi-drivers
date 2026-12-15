@@ -46,6 +46,8 @@ Setup guides and the list of what works on which board: [freebsd.tradik.com/rpi]
 
 [common/](common) holds what several drivers need: the list of boards, how the running board is found, and the checks of the Pi 5 boot firmware. Each module compiles these files in, so the modules do not depend on each other. Host test helpers are in [common/tests](common/tests). More in [docs/common.md](docs/common.md); the writing and coding rules are in [docs/STYLE.md](docs/STYLE.md).
 
+[firmware/](firmware/README.md) holds the vendor firmware of the Wi-Fi chip and the Bluetooth radio, with what each file is for and its licence.
+
 ## Releases
 
 All drivers share one version, written once in [VERSION](VERSION), and a release is one tag `v<version>` for the whole repository. Every module carries it as `rpi-drivers-version=<version>` (`strings module.ko | grep rpi-drivers-version`). The first release here is 1.0.0, above the last version of every old repository, so no package sees its version go down. The older tags (`wifi-0.22.20` and the like) stay as they are.
@@ -62,4 +64,4 @@ The drivers are free to use. Sponsors are welcome: [buymeacoffee.com/spagu](http
 
 ## License
 
-BSD-2-Clause, see [LICENSE](LICENSE). The firmware files in `drivers/wifi` and `drivers/bluetooth` are under their vendors' licences.
+BSD-2-Clause, see [LICENSE](LICENSE). The files in [firmware/](firmware/README.md) are under their vendors' licences.

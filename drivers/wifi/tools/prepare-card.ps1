@@ -43,6 +43,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $tools = $PSScriptRoot
 $repo = Split-Path -Parent $tools
+$root = Split-Path -Parent (Split-Path -Parent $repo)
 $release = Join-Path $repo 'release\freebsd-15.1-arm64'
 $chip = @{ pi4 = '43455'; zero2w = '43436s' }[$Board]
 $utf8 = New-Object System.Text.UTF8Encoding($false)   # no byte order mark
@@ -80,7 +81,7 @@ if ($pskLen -lt 8 -or $pskLen -gt 64) {
 # Firmware: the files, their source commit and SHA-256 sums are in
 # tools\firmware.list, shared with tools/fetch-firmware.sh.
 if (-not $FirmwareDir) {
-    $FirmwareDir = Join-Path $repo 'firmware'
+    $FirmwareDir = Join-Path $root 'firmware'
     New-Item -ItemType Directory -Force -Path $FirmwareDir | Out-Null
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $list = Get-Content -LiteralPath (Join-Path $tools 'firmware.list') |
@@ -90,7 +91,7 @@ if (-not $FirmwareDir) {
     foreach ($row in ($list | Where-Object { $_[0] -eq $chip })) {
         $name = "brcmfmac$chip-sdio.$($row[1]).$($row[3])"
         $part = Join-Path $FirmwareDir ".$name.part"
-        $local = Join-Path (Join-Path $repo 'firmware') $row[2]
+        $local = Join-Path (Join-Path $root 'firmware') $row[2]
         if (Test-Path -LiteralPath $local) {
             Copy-Item -LiteralPath $local -Destination $part
         } else {

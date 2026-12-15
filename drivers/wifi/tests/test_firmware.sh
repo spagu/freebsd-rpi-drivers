@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# Test of the firmware files kept in firmware/: every file of
-# tools/firmware.list is there with the listed SHA-256, both licence
-# texts and the README are there, and tools/fetch-firmware.sh makes the
+# Test of the firmware files kept in the repository's firmware/: every
+# file of tools/firmware.list is there with the listed SHA-256, both
+# licence texts and the README are there, and tools/fetch-firmware.sh makes the
 # board-named copies from them without the network.
 #
 #   sh tests/test_firmware.sh
@@ -12,6 +12,7 @@ set -u
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 LIST=$REPO/tools/firmware.list
+FW=$(cd "$REPO/../../firmware" && pwd)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 fails=0
@@ -29,14 +30,14 @@ sum() {
 
 awk '$1 != "commit" && $1 !~ /^#/ && NF == 5 { print $3, $5 }' "$LIST" > "$WORK/files"
 while read -r src want; do
-	ok "kept and unchanged: $src" test "$(sum "$REPO/firmware/$src")" = "$want"
-	ok "named in the README: $src" grep -qF "\`$src\`" "$REPO/firmware/README.md"
+	ok "kept and unchanged: $src" test "$(sum "$FW/$src")" = "$want"
+	ok "named in the README: $src" grep -qF "\`$src\`" "$FW/README.md"
 done < "$WORK/files"
 
 for f in LICENCE.cypress LICENCE.synaptics; do
-	ok "$f is there" test -s "$REPO/firmware/$f"
+	ok "$f is there" test -s "$FW/$f"
 	ok "$f grants distribution in object code form" \
-	    grep -q "reproduce and distribute the Software in object code form" "$REPO/firmware/$f"
+	    grep -q "reproduce and distribute the Software in object code form" "$FW/$f"
 done
 
 # No network: a download would fail.

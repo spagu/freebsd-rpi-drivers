@@ -5,7 +5,7 @@
 help:
 	@echo "make test      host tests for the kernel-independent code"
 	@echo "make coverage  host tests with per-file coverage"
-	@echo "make firmware  fetch and verify the firmware files into firmware/"
+	@echo "make firmware  fetch and verify the firmware files into ../../firmware/"
 	@echo "make install-firmware  also install them into /boot/firmware (root)"
 	@echo "make module    build driver/cywfm.ko (FreeBSD)"
 	@echo "make load      load the module and show its log (FreeBSD, root)"

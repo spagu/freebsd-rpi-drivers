@@ -9,7 +9,7 @@
 #   test_erom  driver/cywfm_erom.c, with the EROM captured from the chip
 #              (fixtures/cyw43455-erom.inc, fixtures/bcm43430-erom.inc)
 #   test_fw    driver/cywfm_fw.c; also parses the real NVRAM file when
-#              it has been fetched into ../firmware (make firmware)
+#              it has been fetched into ../../../firmware (make firmware)
 #   test_sdpcm driver/cywfm_sdpcm.c
 #   test_sdpcmseq driver/cywfm_sdpcmseq.c (receive order); with
 #              test_sdpcmseq2.c the sequences of sdpcmseq_cases.h, with

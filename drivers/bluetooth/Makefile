@@ -29,7 +29,7 @@ help:
 	@echo "                power probe (FreeBSD, diagnostic; not installed)"
 	@echo "make tools      build rpibtprobe, rpibtfw, rpibtpower, rpibtattach,"
 	@echo "                rpibtatt (FreeBSD)"
-	@echo "make firmware   fetch and verify the patch files into firmware/"
+	@echo "make firmware   fetch and verify the patch files into ../../firmware/"
 	@echo "make install    modules to MODDIR, programs to PREFIX/sbin, rc.d/rpibt to"
 	@echo "                PREFIX/etc/rc.d, firmware to PREFIX/share/rpibt/firmware,"
 	@echo "                radio-test.sh, fw-test.sh, stack-test.sh, link-test.sh, le-test.sh,"

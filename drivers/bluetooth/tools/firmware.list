@@ -1,7 +1,7 @@
 # Patch files of the Bluetooth radios, read by tools/fetch-firmware.sh.
 # The files come from RPi-Distro/bluez-firmware at the commit below
-# (branch pios/trixie).  Copies are kept in firmware/ under these paths;
-# their licence is in firmware/README.md.
+# (branch pios/trixie).  Copies are kept in the repository's firmware/
+# under these paths; their licence is in firmware/README.md.
 #
 # One line per file: LMP subversion the radio reports (hex), path below
 # debian/firmware, size in bytes, SHA-256.

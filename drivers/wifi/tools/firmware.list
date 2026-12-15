@@ -1,7 +1,8 @@
 # Firmware files of the chips, read by tools/fetch-firmware.sh and
 # tools/prepare-card.ps1.  The files come from RPi-Distro/firmware-nonfree
 # at the commit below (2026-11-23, branch trixie).  Copies are kept in
-# firmware/ under these paths; their licences are in firmware/README.md.
+# the repository's firmware/ under these paths; their licences are in
+# firmware/README.md.
 #
 # One line per file: chip, default board name, path below
 # debian/added-firmware, suffix of the installed name, SHA-256.

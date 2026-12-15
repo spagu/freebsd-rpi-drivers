@@ -7,7 +7,7 @@ How to change the driver and test the change. The driver is built and tested on 
 ```
 make test       # host tests; any machine with a C compiler
 make coverage   # the same with line and branch coverage
-make firmware   # fetch and verify the firmware files into firmware/
+make firmware   # fetch and verify the firmware files into ../../firmware/
 make package    # FreeBSD: the release archive (see release/README.md)
 ```
 
@@ -32,7 +32,7 @@ A change to shared code has to compile for both bus layers.
 
 ## Layout
 
-`driver/` holds the module sources (the Makefile picks the bus layer), `tests/` the host tests, `tools/` the board scripts, `release/` the built module, `man/` the manual page, `firmware/` the firmware files with licences (`tools/fetch-firmware.sh` refuses one whose SHA-256 differs from `tools/firmware.list`). Designs: [net80211-design.md](net80211-design.md), [multi-vap.md](multi-vap.md), [wpa3-sae.md](wpa3-sae.md) (step plan and board procedure: [wpa3-sae-plan.md](wpa3-sae-plan.md)), [board-defaults.md](board-defaults.md), [kernel-stacks.md](kernel-stacks.md).
+`driver/` holds the module sources (the Makefile picks the bus layer), `tests/` the host tests, `tools/` the board scripts, `release/` the built module, `man/` the manual page. The firmware files with their licences are in `firmware/` at the top of the repository (`tools/fetch-firmware.sh` refuses one whose SHA-256 differs from `tools/firmware.list`). Designs: [net80211-design.md](net80211-design.md), [multi-vap.md](multi-vap.md), [wpa3-sae.md](wpa3-sae.md) (step plan and board procedure: [wpa3-sae-plan.md](wpa3-sae-plan.md)), [board-defaults.md](board-defaults.md), [kernel-stacks.md](kernel-stacks.md).
 
 ## Rules a change keeps
 

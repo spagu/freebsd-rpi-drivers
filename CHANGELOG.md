@@ -14,6 +14,10 @@ Changes to the repository as a whole. Each driver has its own changelog in its d
 - `tools/drivers.sh build|install` stops with a message naming `SYSDIR` when the kernel source tree is another FreeBSD release than the running kernel (`uname -K`). The README build section explains how to check and set `SYSDIR`.
 - `tools/drivers.sh -k`: go on after a failed driver, list every failure at the end, exit 1.
 
+### Changed
+
+- The firmware files of wifi and bluetooth are in one top-level folder, [firmware/](firmware/README.md) (`brcm/`, `cypress/`, `broadcom/`, one README, each licence once), instead of `drivers/wifi/firmware/` and `drivers/bluetooth/firmware/`. Only the place in the source tree changes, from the next release on: the 1.0.0 archive stays as published, the layout inside the wifi release archive is the same, and installed paths stay `/boot/firmware` (Wi-Fi) and `/usr/local/share/rpibt/firmware` (Bluetooth). Commands are unchanged: `make firmware`, each driver's `tools/fetch-firmware.sh` and `tools/prepare-card.*` find the files in the new place, and the board-named copies of `make firmware` in wifi now land in `firmware/`. The one `LICENCE.cypress` is the plain text the wifi copy had; the Bluetooth copy differed only by two Markdown heading marks.
+
 ### Fixed
 
 - `drivers/bluetooth/tools/Makefile`: the userland tools no longer get `-I../driver`, so the kernel `machine` symlink of a module build cannot mix SYSDIR headers into them. The three headers they need are copied to `tools/inc/`.

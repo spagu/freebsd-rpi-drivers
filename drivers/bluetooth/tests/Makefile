@@ -22,7 +22,7 @@
 #   test_btbringup_opts  sleep, speed, patch directory, trace
 #   test_btbringup_fail  timeout and bad status at every step
 #   test_btbringup_file  unusable files, line switch, retry after a timeout
-#   test_btbringup_real  the real patch files of firmware/broadcom
+#   test_btbringup_real  the real patch files of ../../firmware/broadcom
 #   test_btpatchfile     lib/btpatchfile.c
 #   test_btboard         lib/btboard.c (serial text, tty unit, baud clock)
 #   test_btgpio          lib/btgpio.c (gpioc unit, firmware expander description, inversion decision)

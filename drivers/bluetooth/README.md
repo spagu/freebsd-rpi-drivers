@@ -105,7 +105,6 @@ A monorepo.
 | `lib/` | HCI, tty, patch loader code shared by the programs |
 | `tools/` | `rpibtpower`, `rpibtprobe`, `rpibtfw`, `rpibtattach`, `fetch-firmware.sh`, `firmware.list`, `radio-test.sh` (on-board test, [docs/testing.md](docs/testing.md)) |
 | `rc.d/` | `rpibt`, the start script |
-| `firmware/` | the radios' patch files and their licence |
 | `tests/` | host tests, stub tests, shell tests |
 | `man/` | `ng_h4(4)`, `rpibtaux(4)`, `rpibtmu(4)`, `rpibtuart(4)`, `rpi5bt(4)`, `rpibt(8)`, `rpibtpower(8)`, `rpibtprobe(8)`, `rpibtfw(8)`, `rpibtattach(8)`, `rpibtatt(8)` |
 | `docs/` | background, findings, chip, hardware, uart-speed, plan, testing, coexistence |
@@ -121,10 +120,10 @@ A monorepo.
 - [docs/hardware.md](docs/hardware.md): UART, pins, power line and console per board.
 - [docs/uart-speed.md](docs/uart-speed.md): PL011 baud clock and flow control on stock GENERIC, ways around, untested procedure above 115200.
 - [docs/coexistence.md](docs/coexistence.md): the Wi-Fi firmware's coexistence settings.
-- [firmware/README.md](firmware/README.md), [CHANGELOG.md](CHANGELOG.md)
+- [firmware/README.md](../../firmware/README.md) (the radios' patch files), [CHANGELOG.md](CHANGELOG.md)
 
 ## Licence
 
 BSD-2-Clause, see [LICENSE](LICENSE).
 
-The radios' patch files in [firmware/](firmware/README.md) are the vendor's binary files under their own licence, kept in that directory and not covered by BSD-2-Clause. `tools/fetch-firmware.sh` checks them against `tools/firmware.list` and can download them instead.
+The radios' patch files in the repository's [firmware/](../../firmware/README.md) folder are the vendor's binary files under their own licence, not covered by BSD-2-Clause. `tools/fetch-firmware.sh` checks them against `tools/firmware.list` and can download them instead.

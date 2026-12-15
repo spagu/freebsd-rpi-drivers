@@ -3,7 +3,7 @@
 #
 # Copyright (c) 2026 The freebsd-rpi-bt authors
 #
-# tools/firmware.list against firmware/: every entry is present with the
+# tools/firmware.list against the repository's firmware/: every entry is present with the
 # listed size and SHA-256, every .hcd file is listed, the table is well
 # formed.
 #   sh tests/sh/test_firmware_list.sh
@@ -11,6 +11,7 @@
 NAME=firmware.list
 . "$(dirname "$0")/lib.sh"
 LIST=$REPO/tools/firmware.list
+FW=$(cd "$REPO/../../firmware" && pwd)
 
 entries=$(awk '$1 !~ /^#/ && $1 != "commit" && NF >= 4 { print $1, $2, $3, $4 }' "$LIST")
 expectEq "commit line is a 40 digit hash" 1 \
@@ -19,7 +20,7 @@ expectEq "commit line is a 40 digit hash" 1 \
 
 listed=""
 while read -r sub path size sum; do
-	f=$REPO/firmware/$path
+	f=$FW/$path
 	[ -f "$f" ] && check ok "$path present" || { check fail "$path present"; continue; }
 	expectEq "$path size" "$size" "$(wc -c < "$f" | tr -d ' ')"
 	expectEq "$path sha256" "$sum" "$(sha256sum "$f" | cut -d' ' -f1)"
@@ -32,9 +33,9 @@ done <<EOT
 $entries
 EOT
 
-for f in "$REPO"/firmware/*/*.hcd "$REPO"/firmware/*.hcd; do
+for f in "$FW"/*/*.hcd "$FW"/*.hcd; do
 	[ -f "$f" ] || continue
-	rel=${f#"$REPO"/firmware/}
+	rel=${f#"$FW"/}
 	case " $listed " in
 	*" $rel "*) check ok "$rel is listed" ;;
 	*) check fail "$rel is listed" ;;
@@ -43,6 +44,6 @@ done
 
 dups=$(echo "$entries" | awk '{ print $1 }' | sort | uniq -d)
 expectEq "no duplicate subversions" "" "$dups"
-[ -f "$REPO/firmware/LICENCE.cypress" ] && check ok "licence file present" ||
+[ -f "$FW/LICENCE.cypress" ] && check ok "licence file present" ||
     check fail "licence file present"
 finish
